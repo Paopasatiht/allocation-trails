@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "This is an unofficial Thai adaptation of QuantFILab/Divfolio. Please cite the original research article below and acknowledge the upstream software."
-title: "DivFolio (Thai educational adaptation of QuantFILab/Divfolio)"
+title: "Allocation Trails"
 type: software
 authors:
-  - name: "Quantitative Finance and Insurance Laboratory"
-    website: "https://github.com/QuantFILab"
-repository-code: "https://github.com/Paopasatiht/divfolio-th"
+  - name: "Paopasatiht"
+    website: "https://github.com/Paopasatiht"
+repository-code: "https://github.com/Paopasatiht/allocation-trails"
 license: MIT
 preferred-citation:
   type: article

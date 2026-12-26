@@ -1,27 +1,20 @@
-# DivFolio ภาษาไทย · คู่มือทดลองจัดพอร์ต
+# Allocation Trails · ทดลองเปลี่ยนน้ำหนักพอร์ต
 
-**ฉบับดัดแปลงเพื่อการศึกษาอย่างไม่เป็นทางการจาก [QuantFILab/Divfolio](https://github.com/QuantFILab/Divfolio)**
+ถ้าสุดท้ายต้องขายหุ้นกลุ่มเดียวกันออกทั้งหมด การขายทันทีและการทยอยขายทำให้เงินปลายทางกับความเสี่ยงระหว่างทางต่างกันแค่ไหน ลองเปลี่ยนแผนทีละอย่างผ่านไกด์ภาษาไทย 8 ขั้นใน R Shiny แล้วเทียบกับพอร์ตเดิม
 
-ซอฟต์แวร์ DivFolio ต้นฉบับเป็นผลงานของ **Quantitative Finance and Insurance Laboratory (QuantFILab)** โครงการนี้นำโค้ดเดิมมาปรับหน้าจอและเพิ่มตัวอย่างภาษาไทย งานวิจัยและระเบียบวิธีต้นฉบับเป็นของคณะผู้วิจัยที่ระบุด้านล่าง
+**ที่มา** โครงการนี้เป็นงานดัดแปลงเพื่อการศึกษาอย่างไม่เป็นทางการจากซอฟต์แวร์ของ **Quantitative Finance and Insurance Laboratory (QuantFILab)** อ้างอิงงานของ Marupanthorn และคณะ (2024) ดู[ซอร์สโค้ดต้นฉบับ ผู้เขียนทั้งห้าท่าน และบรรณานุกรม](REFERENCES.md) หรือ[บทความฉบับตีพิมพ์](https://doi.org/10.1017/S1748499524000046)
 
-> **Original work and attribution**  
-> This is an unofficial Thai educational adaptation of [QuantFILab/Divfolio](https://github.com/QuantFILab/Divfolio/tree/41cc167240e58a4cefc13b2f222d8e9822772871). The upstream software is copyright © 2022 Quantitative Finance and Insurance Laboratory, under the [MIT License](LICENSE). Please credit the original developers and cite the published paper when using this adaptation.
-
-## บทความหลักที่ควรอ้างอิง
-
-Pasin Marupanthorn, Gareth W. Peters, Eric D. Ofosu-Hene, Christina S. Nikitopoulos, & Kylie-Anne Richards (2024). [DivFolio: a Shiny application for portfolio divestment in green finance wealth management](https://doi.org/10.1017/S1748499524000046). *Annals of Actuarial Science, 18*(2), 379–422. Cambridge University Press.
-
-[อ่านบทความฉบับเต็มและบรรณานุกรม](https://www.cambridge.org/core/journals/annals-of-actuarial-science/article/divfolio-a-shiny-application-for-portfolio-divestment-in-green-finance-wealth-management/80986512D29D1D2D3CDD7ADEB2FE0428) · [งานอ้างอิงที่ใช้ในแต่ละส่วน](REFERENCES.md) · [ข้อมูลสำหรับ Cite this repository](CITATION.cff) · [คู่มือต้นฉบับ](README-UPSTREAM.md)
+> Allocation Trails is an independent Thai educational adaptation. Original software © 2022 Quantitative Finance and Insurance Laboratory. [MIT License](LICENSE) · [Research and software credits](REFERENCES.md) · [Citation metadata](CITATION.cff) · [Original README](README-UPSTREAM.md)
 
 ## สิ่งที่เปลี่ยนในฉบับนี้
 
 | ส่วน | ที่มาและขอบเขต |
 |---|---|
-| การจัดพอร์ต การกำหนดเพดานลดหุ้น การเปรียบเทียบความเสี่ยง การจัดกลุ่มและเครือข่าย | พัฒนาต่อจากโค้ดและแนวคิดของ DivFolio ต้นฉบับ |
+| การจัดพอร์ต การกำหนดเพดานลดหุ้น การเปรียบเทียบความเสี่ยง การจัดกลุ่มและเครือข่าย | พัฒนาต่อจากโค้ดและแนวคิดของทีมวิจัยต้นฉบับ |
 | ไกด์ภาษาไทย 8 ขั้น | เพิ่มคำอธิบาย ปุ่มยืนยัน และการส่งต่อผลจากแผนที่เลือกไปยังหน้าเทียบพอร์ต เสถียรภาพ และเครือข่าย |
 | ตัวอย่างหุ้น 12 ตัว | เพิ่มสถานการณ์จำลองลดหุ้นพลังงาน 3 ตัว พร้อมตัวเลือกขายทันที ลดด้วยอัตราคงที่ และลดเร็วแล้วค่อยช้าลง |
 | ค่าธรรมเนียมและการแสดงผล | เพิ่มประมาณการค่าซื้อขาย Dime! และ Webull Thailand ปรับการจัดกลุ่มตามช่วงเวลา และออกแบบกราฟกับคำอธิบายชื่อหุ้นใหม่ |
-| [สคริปต์ Use Case 3](Use%20Case%203/DivFolio-script.md) | บทพูดและคิวเดโมที่จัดทำเพิ่มสำหรับการสอน |
+| [สคริปต์ Use Case 3](Use%20Case%203/) | บทพูดและคิวเดโมที่จัดทำเพิ่มสำหรับการสอน |
 
 **ตัวเลขจากเดโมเป็นผลจำลองของฉบับภาษาไทย** ตัวอย่างหุ้น 12 ตัวและการเปรียบเทียบค่าธรรมเนียมจัดทำเพิ่มสำหรับบทเรียน งานวิจัยต้นฉบับมีตัวอย่างหุ้นอังกฤษและพอร์ตบำนาญ ข้อมูลเดโมนี้ไม่ได้วัดการลดการปล่อยคาร์บอนจริง
 
@@ -33,7 +26,7 @@ Pasin Marupanthorn, Gareth W. Peters, Eric D. Ofosu-Hene, Christina S. Nikitopou
 shiny::runApp(".", host = "127.0.0.1", port = 3838, launch.browser = TRUE)
 ```
 
-บน macOS ใช้ไฟล์ [Start DivFolio.command](Start%20DivFolio.command) ได้เมื่อมี R และแพ็กเกจพร้อมใช้งาน โฟลเดอร์ .local ที่เก็บ R เฉพาะเครื่องไม่ได้รวมอยู่ใน Git โฟลเดอร์ Executable_Package และคู่มือภาษาอังกฤษมาจากโครงการเดิม หากต้องการเปิดไกด์ภาษาไทยให้ใช้ app.R ที่โฟลเดอร์หลัก
+บน macOS ใช้ไฟล์เปิดโปรแกรมนามสกุล .command ที่โฟลเดอร์หลัก ได้เมื่อมี R และแพ็กเกจพร้อมใช้งาน โฟลเดอร์ .local ที่เก็บ R เฉพาะเครื่องไม่ได้รวมอยู่ใน Git โฟลเดอร์ Executable_Package และคู่มือภาษาอังกฤษมาจากโครงการเดิม หากต้องการเปิดไกด์ภาษาไทยให้ใช้ app.R ที่โฟลเดอร์หลัก
 
 1. กด **เริ่มไกด์** แล้วใช้ชุดตัวอย่าง 12 ตัว เลือกกลุ่มหุ้นที่จะลดและช่วงเวลา
 2. เลือก **แบ่งเท่ากัน** จากนั้นเลือกแผนลดหุ้นและคำนวณน้ำหนักใหม่
