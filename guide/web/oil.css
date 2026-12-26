@@ -1,0 +1,63 @@
+#shiny-tab-div{--green:#006859;--ink:#143551;--muted:#45627a;--edge:#d0dee7}
+#shiny-tab-div [hidden]{display:none!important}
+#oilLaunch,.portfolio-step,.portfolio-more{font:16px/1.6 -apple-system,"Thonburi",sans-serif;color:var(--ink);background:white;box-sizing:border-box}
+#oilLaunch,.oilLine,.step-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#oilLaunch{border-radius:12px;border:1px solid var(--edge);padding:12px 18px;margin-bottom:15px}
+.portfolio-step,.portfolio-more{max-width:1100px;margin:auto;padding:clamp(10px,2vw,24px)}
+.portfolio-more{border-top:1px solid var(--edge)}
+.portfolio-more summary,.portfolio-step summary{display:list-item;cursor:pointer;font-weight:600;color:#155c85}
+.portfolio-more[open]>summary{margin-bottom:20px}
+.portfolio-step h3{font-size:23px;font-weight:700;line-height:1.4;color:var(--ink);margin:0 0 6px}
+.portfolio-step h4{font-size:17px;font-weight:600;margin-top:16px}
+.portfolio-step small,.portfolio-step details{display:block;font-size:14px;color:var(--muted);margin:9px 0}
+.step-description{color:var(--muted);margin:0 0 16px}
+.portfolio-step label{font-weight:500}
+#oilLaunch button,.step-nav button,#oilExit,#fillTickers,#oilGroup,.portfolio-step .run-step{font:inherit;border:1px solid #b1c9db;border-radius:10px;color:#154367;background:white;padding:8px 14px;min-height:43px;white-space:normal;cursor:pointer}
+#oilLaunch button,.portfolio-step .run-step,.step-nav .step-next{background:var(--green);color:white;border-color:var(--green);font-weight:600}
+.step-nav .step-next{margin-left:auto}
+.step-nav button:disabled,#oilLaunch button:disabled{background:#e3eaee;color:#506375;border-color:#e3eaee;cursor:default}
+#oilGuide{padding:12px 16px;background:#fff9e9;border:1px solid #f0dca0;border-radius:12px;margin:0 0 18px}
+#oilExit{background:transparent;font-size:14px;min-height:32px;padding:4px 9px}
+#oilTrack{height:5px;margin:9px 0;background:#e5e2d7;border-radius:5px}
+#oilTrack i{display:block;background:var(--green);height:100%;border-radius:5px}
+#oilTip{margin:0}
+#shiny-tab-div .oilFocus{outline:3px solid #efa925;outline-offset:4px}
+.step-fields{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.step-fields>.form-group,.step-fields>.shiny-input-container{flex:1;min-width:min(100%,185px)}
+.step-tools,#oilGroup,.portfolio-step .run-step{margin:5px 0 15px}
+.portfolio-step input.form-control,.portfolio-step select.form-control{height:42px;border:1px solid #b3cada;border-radius:7px;font-size:16px}
+.portfolio-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.portfolio-groups>div{min-width:0;max-width:100%}
+.portfolio-groups ul{min-height:55px;white-space:normal}
+.portfolio-step .step-result{min-width:0;font-size:14px;overflow-x:auto}
+.portfolio-step:not(.has-result) .step-result{display:none}
+.portfolio-step .dataTables_wrapper{font-size:14px;color:var(--ink)}
+.portfolio-step .dataTables_filter input{max-width:125px}
+.portfolio-step pre{white-space:pre-wrap;background:#edf6fa;color:var(--ink);border:0;padding:14px;font-size:15px}
+.step-status:not(:empty),#oilOutput .oilExplain{background:#edf6fb;border-left:4px solid #25729e;border-radius:6px;padding:11px;margin:12px 0}
+.step-nav{border-top:1px solid var(--edge);margin-top:16px;padding:16px 0 5px}
+#oilOutput{font-size:16px}
+#oilOutput:empty{display:none}
+#oilOutput table{width:100%;font-size:clamp(12px,2.3vw,15px);font-variant-numeric:tabular-nums}
+#oilOutput td,#oilOutput th{text-align:right;padding:8px 3px;border-bottom:1px solid #e0ebf1}
+#oilOutput td:first-child,#oilOutput th:first-child{text-align:left}
+#oilOutput svg{width:100%;display:block}
+@media(max-width:760px){
+.portfolio-groups{grid-template-columns:1fr}
+.portfolio-step,#oilLaunch{font-size:15px}
+#shiny-tab-div .nav-tabs>li>a{padding:9px 10px}
+#shiny-tab-div .step-nav button{padding:8px 10px}
+.portfolio-step .dataTables_wrapper .dataTables_filter{float:none;text-align:left}
+}
+.portfolio-groups>div{padding:10px 12px;border:1px solid var(--edge);border-radius:9px;background:#f5f9fc}
+.portfolio-groups .jqui-orderInput{min-height:36px!important}
+.portfolio-groups label.control-label{display:block;font-weight:600;margin:0 0 5px}
+.portfolio-groups{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.portfolio-step .step-fields .btn.dropdown-toggle{min-height:42px}
+@media(max-width:800px){.portfolio-groups{grid-template-columns:1fr}}
+/* Keep Shiny's inactive charts suspended until their disclosure is expanded. */
+#shiny-tab-div details:not([open]) > :not(summary) {display:none!important}
+#shiny-tab-div .step-nav button {max-width:100%}
+#shiny-tab-div .step-status {overflow-wrap:anywhere}
+#shiny-tab-div .analysis-step #oilTip {margin:0;color:var(--ink)}
+#shiny-tab-div .analysis-step .an-files > .shiny-input-container {margin-bottom:10px}

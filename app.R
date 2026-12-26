@@ -55,7 +55,7 @@ pop.call <- function(id.pop, text){
 multipywtoreturn <- function(w,return_mat){
   rebdate <- w$Date
   returnmat <- lapply(1:(length(rebdate)), function(i) {if(i < length(rebdate)){return_mat %>% dplyr::filter((as.Date(Date) >= as.Date(rebdate[i])) & (as.Date(Date) < as.Date(rebdate[i+1])))}else{return_mat %>% dplyr::filter(as.Date(Date) >= as.Date(rebdate[i]))}})
-  returnmat <- returnmat %>% lapply(function(m) {m[is.na(m)] <- 0; ifelse(length(m[m == 0]) == 0, m <- m, m[m == 0] <- rnorm(length(m[m == 0]),0.0001,0.0001)); m})                                                                                    
+  returnmat <- lapply(returnmat,function(m) {m[is.na(m)] <- 0; m})
   wm <- lapply(seq_along(rebdate), function(i) apply(returnmat[[i]][,-1],1, function(x) x*w[i,-1]) %>% bind_rows()) 
   names(wm) <- rebdate
   return(wm)
@@ -94,9 +94,6 @@ key_detail <- function(ticker){
   return(fin.res)
 }
 
-
-
-
 hist_esg <- function(ticker){
   url_req <- paste0("https://query2.finance.yahoo.com/v1/finance/esgChart?symbol=",toupper(ticker))
   res <- fromJSON(url_req)
@@ -125,8 +122,6 @@ current_esg <- function(ticker){
   )
   return(esgScores)
 }
-
-
 
 plot_hist_esg <- function(ticker){
   data_plot <- hist_esg(ticker)[[1]]
@@ -333,8 +328,8 @@ plotstart <- function(found){
   N <-  c(nrow(found),sum(found$Status == 'Invest'), 100*sum(found$Status == 'Invest')/nrow(found))
   tab <-  cbind(tab,N)
   rownames(tab) <- c("Before Divest","After Divest","Relative Change")
-  colnames(tab) <- c('ESG', 'Environment', 'Social', 'Governance', 'Number of Assets') 
-  return(data.frame(tab))
+  colnames(tab) <- c(names(num_factor), 'Number of Assets') 
+  return(data.frame(tab,check.names=FALSE))
 }
 
 auto_selection <- function(found, fact, crit, upper){
@@ -350,8 +345,6 @@ auto_selection <- function(found, fact, crit, upper){
   foundup$Status <- Statusup
   return(foundup)
 }
-
-
 
 performance_plot <- function(df,ticker){
   ticker <- toupper(ticker)
@@ -391,7 +384,7 @@ return_summary <- function(x){
                                    Days = length(ret.adjusted.prices)
     )
   xnew[,2:ncol(xnew)] <- round(xnew[,2:ncol(xnew)],6)
-  colnames(xnew) <- c("Ticker", "Return", "Volatility", "Sharpe", "MDD", "Sortino", "Return.cumulative", "VaR", "Days", "Weight")
+  names(xnew)[1] <- "Ticker"
   return(xnew)
 }
 
@@ -405,7 +398,7 @@ return_summary_update <- function(x){
                                                                                                                                      Days = length(ret.adjusted.prices)
   )
   xnew[,2:ncol(xnew)] <- round(xnew[,2:ncol(xnew)],6)
-  colnames(xnew) <- c("Ticker", "Return", "Volatility", "Sharpe", "MDD", "Sortino", "Return.cumulative", "VaR", "Days", "Weight")
+  names(xnew)[1] <- "Ticker"
   return(xnew)
 }
 
@@ -431,8 +424,6 @@ boxplot_assets <- function(asset_return, rankby){
   return(fig)
 }
 
-
-
 box_constrain <- function(Weight, Short_Limit){
   Crit <- sum(Weight[Weight < 0])
   if(Crit < -Short_Limit){
@@ -444,8 +435,6 @@ box_constrain <- function(Weight, Short_Limit){
   }
   return(Weight_Box)
 }
-
-
 
 allocation <- function(x,type,tau,reb,lim = 0, filew){
   one <- as.matrix(rep(1,ncol(x)-1))
@@ -783,14 +772,12 @@ plot_fundamental <- function(w,found){
   return(list(fig,figpos,figneg,tabfig))
 }
 
-
-
 plot_portfolio_weight <- function(w,found,selcat,seltime){
   
   plotw <- w %>% dplyr::filter(Date == seltime) %>%.[-1] %>% t() %>% data.frame() %>%
     rownames_to_column('Ticker') %>% `colnames<-`(c('Ticker', 'Weight')) %>% merge(found,by='Ticker')
   
-  selfound <- plotw  %>% dplyr::select(Weight,Ticker,selcat) %>% `colnames<-`(c('Weight','Ticker','Select')) 
+  selfound <- data.frame(Weight=plotw$Weight,Ticker=plotw$Ticker,Select=plotw[[selcat]])
   
   bool <- ifelse(class(selfound$Select) %in% c('integer','numeric'),FALSE,TRUE)
   
@@ -947,9 +934,6 @@ div_weight <- function(w,Schedule,found){
   return(as.data.frame(cbind(Date,final_frame), check.names = FALSE))
 }
 
-
-
-
 plot_div_Sch_comp <- function(div_dynamic,found){
   
   divasset <- (found %>% dplyr::filter(Status == "Divest"))$Ticker
@@ -1005,8 +989,6 @@ plot_div_Sch_comp <- function(div_dynamic,found){
   
 }
 
-
-
 asset_weight_plot_div <- function(w,w_div,selcom){
   selben <- w[,c('Date',selcom)]
   selben$Status <- 'Before-Divest'
@@ -1037,15 +1019,15 @@ plot_portfolio_weight_div <- function(w,w_div,found,selcat,seltime){
   
   plotw <- w %>% dplyr::filter(Date == seltime) %>%.[-1] %>% t() %>% data.frame() %>%
     rownames_to_column('Ticker') %>% `colnames<-`(c('Ticker', 'Weight')) %>% merge(found,by='Ticker')
-  plotw$Status <- 'Before-Divest'
+  plotw$Stage <- 'ก่อนลดหุ้น'
   
   plotwdiv <- w_div %>% dplyr::filter(Date == seltime) %>%.[-1] %>% t() %>% data.frame() %>%
     rownames_to_column('Ticker') %>% `colnames<-`(c('Ticker', 'Weight')) %>% merge(found,by='Ticker')
-  plotwdiv$Status <- 'Divest'
+  plotwdiv$Stage <- 'หลังลดหุ้น'
   
   plotw <- rbind(plotw,plotwdiv)
   
-  selfound <- plotw  %>% dplyr::select(Weight,Ticker,selcat,Status) %>% `colnames<-`(c('Weight','Ticker','Select', 'Status')) 
+  selfound <- data.frame(Weight=plotw$Weight,Ticker=plotw$Ticker,Select=plotw[[selcat]],Status=plotw$Stage)
   
   bool <- ifelse(class(selfound$Select) %in% c('integer','numeric'),FALSE,TRUE)
   
@@ -1131,8 +1113,6 @@ plot_performance_table_div <- function(pertab,pertabdiv){
   
   return(fig)
 }
-
-
 
 plot_fundamental_div <- function(w,w_div,found){
   common <- intersect(colnames(w),found$Ticker)
@@ -1248,8 +1228,6 @@ plot_fundamental_div <- function(w,w_div,found){
   return(list(fig,figpos,figneg,tabfig))
 }
 
-
-
 diff_summary <- function(pertab,pertabdiv,tabfig,tabfigdiv,ly){
   diff_per <- 100*(pertabdiv[-nrow(pertabdiv),-c(1,ncol(pertabdiv))] - pertab[-nrow(pertab),-c(1,ncol(pertab))])/pertab[-nrow(pertab),-c(1,ncol(pertab))]
   diff_per$Date <- as.Date(pertab$Date[-nrow(pertab)])
@@ -1299,8 +1277,6 @@ DTtable <- function(tab){
                                pageLength = 5
                              )))
 }
-
-
 
 multicomp <- function(div_dynamic,selcom){
   sel <- div_dynamic %>% select(Date, selcom, PORTNAME)
@@ -1701,42 +1677,42 @@ diff_summary_mul <- function(pertab,tabfn,ben.port,ly){
 
 pmr <- function(portreturn,tau){
   x <- sapply(seq_along(portreturn), function(i) if (i < tau) NA else mean(portreturn[i:(i-tau+1)]))
-  return(x[!is.na(x)])
+  return(tail(x, length(portreturn) - tau + 1))
 }
 
 pmrcum <- function(portreturn,tau){
   x <- sapply(seq_along(portreturn), function(i) if (i < tau) NA else sum(portreturn[i:(i-tau+1)]))
-  return(x[!is.na(x)])
+  return(tail(x, length(portreturn) - tau + 1))
 }
 
 
 prisk <- function(portreturn,tau){
   x <- sapply(seq_along(portreturn), function(i) if (i < tau) NA else sd(portreturn[i:(i-tau+1)]))
-  return(x[!is.na(x)])
+  return(tail(x, length(portreturn) - tau + 1))
 }
 
 
 sharpe <- function(portreturn,tau){
   x <- sapply(seq_along(portreturn), function(i) if (i < tau) NA else (mean(portreturn[i:(i-tau+1)])-0)/sd(portreturn[i:(i-tau+1)]))
-  return(x[!is.na(x)])
+  return(tail(x, length(portreturn) - tau + 1))
 }
 
 
 pVaR <- function(portreturn,tau,conf){
   x <- sapply(seq_along(portreturn),function(i) if (i < tau) NA else quantile(portreturn[i:(i-tau+1)], conf))
-  return(x[!is.na(x)])
+  return(tail(x, length(portreturn) - tau + 1))
 }
 
 
 MDD <- function(portreturn,tau){
   x <- sapply(seq_along(portreturn), function(i) if (i < tau) NA else (min(portreturn[i:(i-tau+1)])-max(portreturn[i:(i-tau+1)]))/(max(portreturn[i:(i-tau+1)])))
-  return(x[!is.na(x)])
+  return(tail(x, length(portreturn) - tau + 1))
 }
 
 
 SR <- function(portreturn,tau){
   x <- sapply(seq_along(portreturn), function(i) if (i < tau) NA else (mean(portreturn[i:(i-tau+1)]) - 0)/sqrt(((1/(tau-1))*sum((portreturn[i:(i-tau+1)]-mean(portreturn[i:(i-tau+1)]))^2*((portreturn[i:(i-tau+1)]- 0) < 0)))))
-  x <- x[!is.na(x)]
+  x <- tail(x, length(portreturn) - tau + 1)
   x[abs(x) > 5] <- NA
   return(x)
 }
@@ -1750,192 +1726,10 @@ agg.perf <- function(Port_Return,tau,date){
   Arg_VaR <- pVaR(Port_Return, tau, 0.05) %>% as.vector()
   Arg_MDD <- MDD(Port_Return,tau)
   Arg_SR <- SR(Port_Return,tau)
-  dat <- as.data.frame(list(return = Arg_Return, cumsum = Arg_Cumsum, sd = Arg_Sd, sharpe = Arg_Sharpe, var = Arg_VaR, mdd = Arg_MDD, sortino = Arg_SR))
+  dat <- base::as.data.frame(list(return = Arg_Return, cumsum = Arg_Cumsum, sd = Arg_Sd, sharpe = Arg_Sharpe, var = Arg_VaR, mdd = Arg_MDD, sortino = Arg_SR))
   colnames(dat) <- c('Return','Cumulative Return','Volatility','Sharpe','VaR','Max Drawdown','Sortino')
+  dat[!is.finite(as.matrix(dat))] <- NA_real_
   return(cbind(Date,dat))
-}
-
-
-Annual_Best_Cluster <- function(X, sept){
-  limt <- ceiling(nrow(X)/sept)
-  X$year <- rep(1:limt, each = sept)[1:nrow(X)]
-  ben.date <- rownames(X)[seq(1,length(X$year),sept)]
-  X_Year <- X %>% group_split(year) %>% lapply(function(x) ungroup(x) %>% select(-'year'))
-  Final_Tab <- c()
-  for(i in 1:length(X_Year)){
-    Tab_Sil <- lapply(1:(ncol(X_Year[[i]])-1), function(j) {
-      clara(x = t(scale(X_Year[[i]])), k = j, metric = "euclidean", samples = 4000, pamLike = TRUE)$silinfo$avg.width
-    }) 
-    Final_Tab <- rbind(Final_Tab,Tab_Sil)
-  }
-  Final_Tab <- as.data.frame(Final_Tab, check.names = FALSE) %>%'rownames<-'(ben.date) %>%'colnames<-'(1:(ncol(X)-2))
-  Final_Tab[Final_Tab == "NULL"] <- 0
-  Max_Sil <- apply(Final_Tab,1,function(x) max(unlist(x)))
-  Final_Tab$Best <- names(Final_Tab)[apply(Final_Tab, 1, function(i) which(i %in% Max_Sil)[1])]
-  return(Final_Tab)
-}
-
-Matrix_Cluster <- function(X,Perf,Best_Cluster_Year, sept){
-  limt <- ceiling(nrow(X)/sept)
-  X$year <- rep(1:limt, each = sept)[1:nrow(X)]
-  ben.date <- rownames(X)[seq(1,length(X$year),sept)]
-  X_Year <- X %>% group_split(year) %>% lapply(function(x) ungroup(x) %>% select(-'year'))
-  Final_Tab <- c()
-  for(i in 1:length(X_Year)){
-    Tab_Clus <- clara(x = t(scale(X_Year[[i]])), k = Best_Cluster_Year$Best[i], metric = "euclidean", samples = 4000, pamLike = TRUE)$cluster
-    Final_Tab <- rbind(Final_Tab,Tab_Clus)
-  }
-  rownames(Final_Tab) <- ben.date
-  meltmap <- as.data.frame(Final_Tab, check.names = FALSE) %>% rownames_to_column('Date') %>% melt(id.vars='Date')
-  meltmap$Performance <- Perf 
-  return(meltmap)
-}
-
-
-
-plot.hm <- function(each.perf,best.clus,sept){
-  perf.names <- c('Return','Cumulative Return','Volatility','Sharpe','VaR','Max Drawdown','Sortino')
-  Heatmap_Melt <- lapply(1:length(each.perf), function(i) Matrix_Cluster(each.perf[[i]],perf.names[i],best.clus[[i]],sept)) %>% bind_rows()
-  
-  Heatmap_Melt$variable <- factor(Heatmap_Melt$variable, levels=colnames(each.perf[[1]]))
-  Heatmap_Melt$Performance<- factor(Heatmap_Melt$Performance, levels=perf.names)
-  
-  
-  p <- ggplot(Heatmap_Melt, aes(Date,variable, fill=value)) +
-    geom_raster() +
-    geom_tile(colour="white",size=0.05) +
-    geom_text(aes(label = value), colour="white") +
-    theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1), panel.grid.major = element_blank(),legend.position="none") +
-    scale_fill_viridis(discrete = FALSE)  +
-    labs(x = "Date", y = "Portfolio Type") +
-    facet_wrap(~Performance, ncol = 2) +
-    theme(axis.text.x = element_text(face= "bold",size = 10),
-          axis.text.y = element_text(face= "bold", size = 10),
-          strip.text.x = element_text(size = 10),
-          axis.title = element_text(size=15),
-          legend.text = element_text(size=30),
-          legend.title = element_text(size=30),
-          strip.text= element_text(size = 7, face = "bold" ),
-          strip.placement = "outside",
-          strip.background = element_blank())
-  
-  fig <- ggplotly(p, width = 1000, height=1000)
-  return(fig)
-  
-}
-
-
-clust.option <- function(Div_Dynamic,Return,tau,sept){
-  perf.names <- c('Return','Cumulative Return','Volatility','Sharpe','VaR','Max Drawdown','Sortino')
-  portname <- unique(Div_Dynamic$PORTNAME)
-  Div_Dynamic$PORTNAME <- factor(Div_Dynamic$PORTNAME, levels = portname)
-  return_list <- Div_Dynamic %>% group_split(PORTNAME) %>% lapply(function(x) {x %>% dplyr::select(-PORTNAME) %>% multipywtoreturn(Return) %>% bind_rows() %>% rowSums()})
-  Date <- Return$Date[Return$Date >= unique(Div_Dynamic$Date)[1]]
-  perf_list <- lapply(return_list,agg.perf,tau = tau,date = Date) %>% bind_rows()
-  perf_list$Port <- rep(portname, each = nrow(perf_list)/length(portname))
-  
-  mperf <- melt(perf_list, id.vars = c('Date','Port'))
-  mperf$Port <- factor(mperf$Port, levels = unique(Div_Dynamic$PORTNAME))
-  
-  p <- ggplot(data = mperf, aes(x = as.Date(Date), y = value, group = Port, fill = Port, color = Port)) +
-    geom_line() +
-    viridis::scale_color_viridis(discrete = TRUE) +
-    facet_wrap(~variable, scales = "free_y", ncol = 2) +
-    labs(title = "Risk Profiles",
-         x = "Date",
-         y = "Aggregate Score") +
-    theme_bw() +
-    theme(text = element_text(family = 'Fira Sans'),
-          axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1),
-          #legend.position="none",
-          strip.text= element_text(size = 12, face = "bold" ),
-          legend.text = element_text(size=10),
-          strip.placement = "outside",
-          strip.background = element_blank(),
-          panel.spacing.y = unit(1, "lines"))
-  fig <- ggplotly(p, width = 1000, height=1000)
-  
-  perf_list$Port <- factor(perf_list$Port, levels = unique(Div_Dynamic$PORTNAME))
-  each.perf <- melt(perf_list, id.var = c('Date','Port')) %>% group_split(variable) %>% lapply(function(x) {y <- dcast(x[,-3], Date ~  Port); y <- y %>% column_to_rownames('Date'); y})
-  best.clus <- lapply(each.perf,Annual_Best_Cluster, sept = sept)
-  
-  best.clus.tab <- lapply(seq_along(best.clus), function(i) {x <- best.clus; x[[i]]$perf <- perf.names[i]; x[[i]] <- rownames_to_column(x[[i]], 'Date') ; x[[i]]}) %>% bind_rows()
-  fig2 <- plot.hm(each.perf,best.clus,sept)
-  return(list(perf_list,best.clus.tab,fig,fig2))
-}
-
-
-
-
-sturcture.cov <- function(return_mat){
-  ret_gl <- return_mat
-  all.ticker <- colnames(ret_gl)
-  cols <- colSums(ret_gl) 
-  if(!identical(cols[cols == 0],numeric(0))){
-    exc.ticker <- names(cols[cols==0])
-    ret_gl <- ret_gl[,setdiff(all.ticker,exc.ticker)]
-  }
-  
-  X.npn = huge.npn(ret_gl, npn.func="truncation")
-  out.npn = huge(X.npn, method = "glasso")
-  h <- huge.select(out.npn, criterion = 'ric')$opt.lambda
-  out.op = huge(X.npn, lambda =h, method = "glasso",cov.output=TRUE)
-  op.adj <- out.op$path[[1]]
-  op.cov <- out.op$cov[[1]]
-  adj.cov <- op.adj*op.cov
-  dimnames(adj.cov) <- list(colnames(ret_gl),colnames(ret_gl))
-  
-  
-  if(!identical(cols[cols == 0],numeric(0))){
-    zeros.add <- matrix(0,length(all.ticker) - ncol(adj.cov), length(all.ticker) - ncol(adj.cov))
-    adj.cov.add <- adiag(adj.cov,zeros.add )
-    dim.name <- c(setdiff(all.ticker,exc.ticker), exc.ticker)
-    dimnames(adj.cov.add) <- list(dim.name,dim.name)
-    adj.cov <- adj.cov.add[all.ticker,all.ticker]
-  }
-  return(adj.cov)
-}
-
-
-plot.qgraph <- function(adj.cov, title, found = NULL){
-  name.cov <- colnames(adj.cov)
-  dimnames(adj.cov) <- list(1:ncol(adj.cov),1:ncol(adj.cov))
-  if(!is.null(found)){
-    st <- found %>% select(Ticker,Status) %>% column_to_rownames('Ticker')
-    st$Status[st$Status=='Invest'] <- "#31688EFF"
-      st$Status[st$Status=='Divest'] <- '#FDE725FF'
-        colors <- unlist(st,use.names = F)
-        
-  }else{
-    colors <- NULL
-  }
-  q <- qgraph(adj.cov,esize=8,title = title,label.scale = T,label.prop = 0.9, shape= "circle", border.width = 3, label.cex = 0.8, posCol= "darkgreen", negCol="darkred", layout="groups", vsize=8, colors = colors,
-              legend.cex = 0.8,
-              legend.mode = 'style2',
-              nodeNames = name.cov, 
-              font = 2,
-              curveAll = T, 
-              curveDefault = 0.5,
-              title.cex = 1.7
-  ) 
-  return(q)
-}
-
-
-
-get.graph <- function(div_dynamic, return_mat, data.index, found = NULL){
-  nameport <- unique(div_dynamic$PORTNAME)
-  div_dynamic$PORTNAME <- factor(div_dynamic$PORTNAME,levels = unique(nameport))
-  w_list <- div_dynamic %>% group_split(PORTNAME) %>% lapply(function(x) {x %>% dplyr::select(-PORTNAME) %>% multipywtoreturn(return_mat)})
-  names(w_list) <- nameport
-  
-  sel.port <- lapply(w_list, function(x) x[data.index]) %>% unlist(recursive=FALSE)
-  list.cov <- sel.port %>% lapply(sturcture.cov)
-  
-  return({
-    par(mfrow=c(length(nameport),1))
-    sapply(seq_along(list.cov), function(i) plot.qgraph(list.cov[[i]],names(sel.port)[i],found))
-  })
 }
 
 
@@ -1984,11 +1778,9 @@ as.data.frame <- function(x, ...) {
   base::as.data.frame(x, check.names = FALSE, ...)
 }
 
-
-
-
 data(World)
-all.tick <- read_csv("https://github.com/QuantFILab/Divfolio/blob/main/Materials/update_suggest.csv?raw=true")
+shiny::addResourcePath("Materials", "Materials")
+all.tick <- read_csv("Materials/update_suggest.csv")
 tidy.tick <- all.tick %>% select(Country, Index) %>% distinct(Country, Index, .keep_all = TRUE) %>% mutate(paste0(Index, " (",Country,")")) %>% `colnames<-`(c("Country", "Index", "CwithI"))
 index_choice <- as.list(tidy.tick$Index) %>% `names<-` (c(tidy.tick$CwithI))
 
@@ -1996,7 +1788,7 @@ main_port <- c()
 div_stock <- NULL
 inv_stock <- NULL
 rebalancedate <- NULL
-ticker_rec <- "AAP"
+ticker_rec <- "NVDA"
 Carbon <- c(29884383.57/21, 16488511.67/15, 6951694.12/24, 3572568.61/45, 2566298.00/13, 2539331.17/24, 1384162.29/41, 618047.76/48, 390973.88/24, 337598.75/39, 147601.10/38)
 Sector <- c('Utilities','Energy','Basic Materials','Industrials','Communication Services','Consumer Defensive','Consumer Cyclical','Technology','Real Estate','Healthcare','Financial Services')
 carbon_table <- as.data.frame(Carbon,Sector, check.names = FALSE)
@@ -2014,12 +1806,12 @@ file8_Return <- NULL
 
 validcol <- c("red", "yellow", "aqua", "blue", "light-blue", "green", "navy", "teal", "olive", "lime", "orange", "fuchsia", "purple", "maroon", "black")
 
-
-
 options(shiny.sanitize.errors = FALSE)
 
+source("guide/guide.R", local = TRUE, encoding = "UTF-8")
+source("guide/oil.R", local = TRUE, encoding = "UTF-8")
+source("guide/analysis.R", local = TRUE, encoding = "UTF-8")
 ui <- dashboardPage(
-  preloader = list(html = tagList(spin_1(), "Loading ..."), color = "#3c8dbc"),
   dashboardHeader(title = shinyDashboardLogo(
     theme = "blue_gradient",
     boldText = "DivFolio",
@@ -2028,23 +1820,25 @@ ui <- dashboardPage(
   )),
   dashboardSidebar(
     sidebarMenu(
-      menuItem("Welcome", tabName = "welcome", icon = icon("door-open")),
-      menuItem("User Guide", tabName = "userguide", icon = icon("folder-plus")),
-      menuItem("Divestment Plan", tabName = "div", icon = icon("tree")),
-      menuItem("Our Team", tabName = "about_us", icon = icon("user-plus"))
+      menuItem("หน้าแรก", tabName = "welcome", icon = icon("door-open")),
+      menuItem("คู่มือภาษาไทย", tabName = "userguide", icon = icon("folder-plus")),
+      menuItem("วิเคราะห์พอร์ต", tabName = "div", icon = icon("tree")),
+      menuItem("ทีมผู้พัฒนา", tabName = "about_us", icon = icon("user-plus"))
     )
   ),
   dashboardBody(
     shinyDashboardThemes(
       theme = "blue_gradient"
     ),
-    withMathJax(),
+    tags$script(async = NA, src = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML"),
     tags$div(HTML("<script type='text/x-mathjax-config' >
             MathJax.Hub.Config({
             tex2jax: {inlineMath: [['$','$']]}
             });
             </script >
             ")),
+    tags$link(rel = "stylesheet", href = "portfolio-ui/analysis.css"),
+    tags$script(src = "portfolio-ui/analysis.js"),
     useShinyFeedback(),
     use_noty(),
     tags$style(type="text/css",
@@ -2055,19 +1849,42 @@ ui <- dashboardPage(
     
     tabItems(
       tabItem(tabName = "welcome",
-              h2('Divfolio: Green Finance Wealth Management Software'),
-              tags$li(HTML('Sustainablising portfolio by divestment')),
-              tags$li(HTML('Comparing performance of portfolios before and after divestment')),
-              tags$li(HTML('Comparing performance of portfolios in general purpose')),
-              br(),
-              HTML("Changes in the contemporary climate include both global warming and its effects on the planet's weather patterns. Climate change has occurred in the past, but the current rate of change is significantly more fast and is not attributable to natural causes. It is instead caused by the release of greenhouse gases, primarily carbon dioxide (CO2) and methane. The majority of these emissions are caused by the burning of fossil fuels for energy production. At the current warming level of 1.2 C (2.2 F), several of these effects can already be noticed. Additional warming will amplify these effects and may set off tipping points, such as the Greenland ice sheet melting. Under the Paris Agreement of 2015, governments pledged to limit global warming 'well below 2 C'. Despite the commitments made under the Agreement, global warming would still reach roughly 2.7 degrees Celsius (4.9 degrees Fahrenheit) by the end of the century. To limit warming to 1.5 C, emissions must be cut in half by 2030 and reach net-zero levels by 2050. <br><br>
-                   Divestment and exclusion are approaches that limit investment in carbon-intensive assets or industries, based on an organization or its stakeholders guiding principles. Thus, individuals who seek to avoid carbon-intensive assets frequently favor this policy. These stakeholders say that divestment and exclusion increase the cost of capital for carbon-intensive operations, provide a market signal to enterprises engaged in these activities to encourage a more rapid transition, and ensure that investors are comfortable with the sources of their returns. <br><br>
-                   Divfolio offers a comparison of the risk profiles, ESG scores, and customized attributes of portfolios, such as carbon intensity, before and after divestment based on the simulation using historical data as well as advanced options such as assessing stability of portfolio via clustering and correlation structure. The tool is useful for investigating the impact of divestment on portfolio performance in multidimensional views.<br><br>"),
-              HTML('<script src="https://climateclock.world/widget-v2.js" async></script><climate-clock />'),
-              
+              h2("DivFolio · การจัดพอร์ตเพื่อการเงินสีเขียว"),
+              p("ถ้ากองทุนต้องลดการลงทุนในธุรกิจที่ใช้เชื้อเพลิงฟอสซิล จะลดทันทีหรือทยอยลด แล้วเงินที่ย้ายไปอยู่ในหุ้นอื่นจะเปลี่ยนความเสี่ยงและผลตอบแทนอย่างไร"),
+              tags$button(id="oilHome",type="button",class="btn btn-primary",disabled=NA,"เริ่มไกด์ · ขายหุ้นน้ำมันเทียบกับไม่ขาย →"),
+              tags$ul(
+                tags$li("กำหนดกลุ่มหุ้นที่ต้องการลดการลงทุน และกลุ่มที่จะรับเงินไปลงทุนต่อ"),
+                tags$li("เปรียบเทียบพอร์ตเดิมกับพอร์ตที่ปรับแล้วบนข้อมูลย้อนหลังช่วงเดียวกัน"),
+                tags$li("ดูทั้งผลตอบแทน ความเสี่ยง และคุณลักษณะของพอร์ต เช่น คะแนนความเสี่ยง ESG หรือความเข้มข้นของการปล่อยคาร์บอน")
+              ),
+              h3("เหตุผลที่ต้องดูหลายตาราง"),
+              p("ตัวอย่างในบทความใช้หุ้นอังกฤษ 11 ตัว เมื่อย้ายเงินจากกลุ่มพลังงานและสาธารณูปโภคไปยังกลุ่มสุขภาพ ความเสี่ยงด้านสิ่งแวดล้อมลดลง แต่ด้านสังคมและธรรมาภิบาลแย่ลงจนคะแนนรวมแย่ลงด้วย นี่เป็นผลเฉพาะกรณีที่ผู้เขียนศึกษา"),
+              p("เปิดเมนูคู่มือภาษาไทยเพื่อดูว่าตารางแต่ละชุดเกี่ยวข้องกันอย่างไร บนจอเล็กให้กด ☰ มุมซ้ายบน"),
+              h3("ที่มาของ DivFolio"),
+              p("ฉบับภาษาไทยนี้ดัดแปลงเพื่อการศึกษาจาก ",
+                a("QuantFILab/Divfolio", href="https://github.com/QuantFILab/Divfolio", target="_blank"),
+                " โดยเพิ่มไกด์ ตัวอย่างหุ้น 12 ตัว และแบบจำลองค่าซื้อขาย"),
+              p("งานวิจัยต้นฉบับโดย Pasin Marupanthorn, Gareth W. Peters, Eric D. Ofosu-Hene, Christina S. Nikitopoulos และ Kylie-Anne Richards (2024) · Annals of Actuarial Science, 18(2), 379–422"),
+              a("อ่านบทความ DivFolio ฉบับตีพิมพ์", href = "https://www.cambridge.org/core/journals/annals-of-actuarial-science/article/divfolio-a-shiny-application-for-portfolio-divestment-in-green-finance-wealth-management/80986512D29D1D2D3CDD7ADEB2FE0428", target = "_blank")
+
       ),
-      
       tabItem(tabName = "userguide",
+              h2("คู่มือวิเคราะห์พอร์ต"),
+              p("ขั้น 1–5 คือกระบวนการหลัก ข้อ 6–8 เป็นเครื่องมือเสริมในเมนูวิเคราะห์พอร์ต กด ☰ เพื่อเปิดเมนูบนจอเล็ก"),
+              h3("อ่านตารางจากซ้ายไปขวา"),
+              tags$ol(
+                tags$li("รายชื่อและสถานะ (F1) บอกว่าใครอยู่กลุ่มไหน Invest คือกลุ่มรับเงินเพิ่ม Divest คือกลุ่มที่จะจำกัดน้ำหนัก การติดป้ายยังไม่ทำให้เกิดการขาย"),
+                tags$li("ผลตอบแทน (F2) แต่ละแถวคือวัน แต่ละคอลัมน์คือหุ้น ค่า 0.01 หมายถึงบวก 1% ในวันนั้น"),
+                tags$li("น้ำหนักพอร์ตเดิม (F3) แต่ละแถวคือรอบปรับพอร์ต ค่า 0.10 หมายถึง 10% ของมูลค่าพอร์ต ค่าติดลบหมายถึงสถานะขายชอร์ต"),
+                tags$li("ตารางลดการลงทุน (F4) ค่า Bound คือเพดานของกลุ่มที่จะลดในรอบนั้น เช่น ถือรวม 40% เมื่อเพดานอยู่ที่ 30% ต้องลด 10 จุดเปอร์เซ็นต์ หากถือเพียง 20% ก็ไม่ต้องลด"),
+                tags$li("ตารางเปรียบเทียบ (F5) รวมสัดส่วนหลายแผนไว้ด้วยกัน ดูชื่อแผนที่ PORTNAME แล้วเทียบผลบนวันเดียวกัน")
+              ),
+              p("ตารางความเสี่ยงแยกตามรอบปรับพอร์ต แถว Overall คำนวณจากผลตอบแทนรายวันตลอดช่วง Return คือค่าเฉลี่ยรายวัน ส่วน Return.cumulative คือผลตอบแทนทบต้น Volatility คือความผันผวน และ MDD คือการลดลงมากที่สุดจากยอดก่อนหน้า"),
+              h3("วิธีใช้เครื่องมือ"),
+              tags$ol(lapply(thai_steps, tags$li)),
+              p("ESG คือสิ่งแวดล้อม สังคม และการกำกับดูแล คะแนนความเสี่ยง ESG ที่ต่ำหมายถึงความเสี่ยงที่ยังไม่ได้จัดการน้อยลง ส่วน NA หมายถึงไม่มีข้อมูล"),
+              h3("เอกสารต้นฉบับภาษาอังกฤษ"),
+
               tabBox(width = 12,
                      tabPanel(title = "Introduction",
                               tags$div(
@@ -2075,7 +1892,7 @@ ui <- dashboardPage(
                                   HTML("As awareness of the global warming problem, many countries, institutions, and agents are willing to move toward a more sustainable economy. Similarly to the financial and investment sector, sustainability trends are becoming more necessary. In the asset management industry, a debate has arisen over how to most effectively incentivize corporations and encourage private sector initiatives that will actively induce decision making to reduce environmental impact and drive change in positive mitigation strategies for reducing carbon emissions, the primary cause of climate change. These movements and activities are sometimes referred to as divestment strategies from fossil fuels. Investors and asset managers are urged to liquidate their holdings in companies classified as non-compliant or with poor performance on the environmental component of environmental social governance or ESG ratings, which reflect compliance with current best practices addressing carbon emissions. Not only does divestment deprive fossil fuel businesses of funding to promote change, but it is also a prudent business move for ESG reporting with long-term viability in the spotlight. If the cost of capital increases or refinancing becomes prohibitively expensive or simply unavailable, the valuations of carbon-intensive enterprises will be impacted, and they may become unviable. <br><br> 
                                        <b>Divfolio</b> is a software developed in R shiny environment that offers portfolio analytic related to divestment. The tool offers a comparison of the risk profiles, ESG scores, and customized attributes of portfolios before and after divestment based on the simulation using historical data as well as advanced options such as assessing stability of portfolio via clustering and correlation structure. The tool is useful for investigating the impact of divestment on portfolio performance in multidimensional views. The idea of the divestment methodology is given in our paper, <b>Mechanisms to Incentivise Fossil Fuel Divestment and Implications on Portfolio Risk and Returns</b>,  available on SSRN. The tool also benefits the general purpose of portfolio performance comparison, especially in ESG investing and sustainable investing. Users can customize the attributes of comparable portfolios by uploading prepared CSV files instead of generating portfolios on the tool."),
                                   a("See our paper here", href = "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131449", target="_blank"),
-                                  img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/paperssrn.png?raw=true',height="70%", width="70%")
+                                  img(src = 'Materials/paperssrn.png',height="70%", width="70%")
                                 )
                               )
                      ),
@@ -2083,7 +1900,7 @@ ui <- dashboardPage(
                               box(
                                 title = h4("Workflow"),   
                                 HTML("DivFolio App tool comprises two core components as will be detailed in the panels below. The first component involves a set of sequential STEPs that users undertake consisting of STEP 1 through to STEP 5, which must be performed sequentially. The second component involves a collection of three independent optional STEPs that can be performed individually. For the optional steps, so long as the user has the relevant data prepared in CSV format already, for instance as output from STEPS 1 to 5 in Component 1, then they can upload this directly into any of the STEPS in Component 2 instead of generating them again from the tool. The uploaded files are required to be in a specific format, described in the section <b>Types of Uploading Files, at the end of this page</b>. Uploading the files is recommended as it will speed up the process significantly and avoid blocking due to too frequent calling data via API.<br>"),
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/daig.jpg?raw=true',height="75%", width="75%", align = 'center'),
+                                img(src = 'Materials/daig.jpg',height="75%", width="75%", align = 'center'),
                                 tags$br(""),
                                 tags$li(HTML("<b>Step 1: Asset Performance Investigation</b> <br>
                                                 This STEP is used for developing a list of potential portfolio assets. The user can view ESG data, accounting ratios, candlestick charts, and a summary of asset risk profiles in multiple periods. The tool allows users to investigate the performance of assets and add them to portfolio in STEP 2 that will display them. If a user already possesses a list of possible assets, Users can skip this step and go to STEP 2.")),
@@ -2115,41 +1932,41 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                 tags$li(HTML("<i class='fa-solid fa-file fa-xl' style = 'color:#0072B2;'></i> <b>F0</b>; List of tickers and, optional, their investment statuses. The file requires; <br>
                                                i) a compulsory column of the name 'Ticker', consisting of ticker of all potential assets, and <br>
                                                ii) an optional column of the name 'Status', containing the investment status either 'Invest' or 'Divest'.")),
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file0.png?raw=true'),
+                                img(src = 'Materials/file0.png'),
                                 #tags$br(""),
                                 hr(),
                                 tags$li(HTML("<i class='fa-solid fa-file fa-xl' style = 'color:#0072B2;'></i> <b>F1</b>; List of tickers, their investment statuses, and some numerical attributes. The file requires; <br>
                                               i) a compulsory column of the name 'Ticker', consisting of ticker of all potential assets, and <br>
                                               ii) a compulsory column of the name 'Status', containing the investment status either 'Invest' or 'Divest', and <br>
                                               iii) at least one columns of any name that contain numerical attributes of the asset.")),
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file1.png?raw=true'),
+                                img(src = 'Materials/file1.png'),
                                 #tags$br(""),
                                 hr(),
                                 tags$li(HTML("<i class='fa-solid fa-file fa-xl' style = 'color:#0072B2;'></i> <b>F2</b>; The table of assets return. The file requires; <br>
                                               i) a compulsory column of the name 'Date', consisting of dates in the form 'year-month-date', and <br>
                                               ii) other columns that are named by the tickers, containing the return of each asset over time.")), 
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file2.png?raw=true'),
+                                img(src = 'Materials/file2.png'),
                                 hr(),
                                 tags$li(HTML("<i class='fa-solid fa-file fa-xl' style = 'color:#0072B2;'></i> <b>F3</b>; The table of portfolio weight. The file requires; <br>
                                               i) a compulsory column of the name 'Date', containing dates of portfolio rebalancing in the form 'year-month-date', and <br>
                                               ii) other columns that are named by the tickers, containing the investment weights of each asset over time.")),
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file3.png?raw=true'),
+                                img(src = 'Materials/file3.png'),
                                 hr(),
                                 tags$li(HTML("<i class='fa-solid fa-file fa-xl' style = 'color:#0072B2;'></i> <b>F4</b>; The table of divestment schedule. The file requires; <br>
                                               i) a compulsory column of the name 'Date', containing dates of portfolio rebalancing in the form 'year-month-date', and <br>
                                               ii) a compulsory column of the name 'Bound', containing the sequence of limit of the investment weight of the divestable assets.")),
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file4.png?raw=true'),
+                                img(src = 'Materials/file4.png'),
                                 hr(),
                                 tags$li(HTML("<i class='fa-solid fa-file fa-xl' style = 'color:#0072B2;'></i> <b>F5</b>; The table of portfolio weight with multiple portfolios. The file requires; <br>
                                               i) a compulsory column of the name 'Date', containing dates of portfolio rebalancing in the form 'year-month-date', and <br>
                                               ii) a compulsory column of the name 'PORTNAME', containing any name of portfolio as the label for separating data by portfolio type, and
                                               iii) other columns that are named by the tickers, containing the investment weights of each asset over time.")),
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file5.png?raw=true'),
+                                img(src = 'Materials/file5.png'),
                                 hr(),
                                 tags$li(HTML("<i class='fa-solid fa-file fa-xl' style = 'color:#0072B2;'></i> <b>F6</b>; List of tickers and their investment statuses. The file requires; <br>
                                                i) a compulsory column of the name 'Ticker', consisting of ticker of all potential assets, and <br>
                                                ii) compulsory column of the name 'Status', containing the investment status either 'Invest' or 'Divest'.")),
-                                img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file6.png?raw=true'),
+                                img(src = 'Materials/file6.png'),
                                 hr(),
                                 id = "mybox",
                                 collapsible = TRUE,
@@ -2160,22 +1977,31 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                      ),
                      
                      tabPanel(title = "Packages and Dependency",
-                              img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/dependency.png?raw=true',align = 'center'),
+                              img(src = 'Materials/dependency.png',align = 'center'),
                               "The application was built under R version 4.1.2",
-                              includeHTML('https://github.com/QuantFILab/Divfolio/blob/main/Materials/example.html?raw=true')
+                              includeHTML('Materials/example.html')
                      )
               )
       ),
       
       tabItem(tabName = "div",
+              oil_ui(),
               tabBox(width = 12,
-                     tabPanel(title = "Step 1",
+                     tabPanel(title = "1 หุ้น",
+                      portfolio_step(1, "เพิ่มหุ้นเข้าพอร์ต",
+                        div(class="step-tools", tags$button(type="button",id="fillTickers",
+                              `data-symbols`=paste(oil_symbols,collapse=", "),"กรอกตัวอย่าง 12 ตัว")),
+                        textInput("ticker_sel", "ชื่อย่อหุ้น · คั่นด้วยจุลภาคหรือเว้นวรรค", "", width="100%", placeholder="เช่น XOM, CVX, SHEL"),
+                        actionButton("add", "เพิ่มหุ้น", class="run-step"),
+                        div(class="step-result", h4("หุ้นในพอร์ต"),verbatimTextOutput("verb"))
+                      ),
+                      tags$details(class="portfolio-more", tags$summary("ดูข้อมูลรายบริษัทและคะแนน ESG ออนไลน์"),
                               fixedRow(
                                 column(1,
-                                       dropdown(textInput("ticker", tags$span("Company's Ticker", bsButton("comtick", label = "", icon = icon("info"), style = "info", size = "extra-small")), "AAP"),
+                                       dropdown(textInput("ticker", tags$span("ชื่อย่อหุ้น", bsButton("comtick", label = "", icon = icon("info"), style = "info", size = "extra-small")), "NVDA"),
                                                 bsPopover(
                                                   id = "comtick",
-                                                  title = "More information",
+                                                  title = "รายละเอียดเพิ่มเติม",
                                                   content = paste0(
                                                     "The ticker is required in ",
                                                     a("Yahoo Finance format", href = "https://finance.yahoo.com/", target="_blank")
@@ -2192,41 +2018,17 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                 ),
                                                 actionBttn(
                                                   inputId = "submit",
-                                                  label = "submit",
+                                                  label = "ดูข้อมูล",
                                                   style = "pill", 
                                                   color = "success",
                                                   size = "sm"
-                                                )),
-                                       dropdown(textInput("ticker_sel", tags$span("Add assets to portfolio", bsButton("s1", label = "", icon = icon("info"), style = "info", size = "extra-small")), ticker_rec),
-                                                bsPopover(
-                                                  id = "s1",
-                                                  title = "More information",
-                                                  content = "Please add one asset per time. Assets will be added to portfolio in Step 2",
-                                                  placement = "right",
-                                                  trigger = "focus",
-                                                  options = list(container = "body")),
-                                                style = "unite", icon = icon("cart-plus"),
-                                                status = "primary", width = "300px",
-                                                animate = animateOptions(
-                                                  enter = animations$fading_entrances$fadeInLeftBig,
-                                                  exit = animations$fading_exits$fadeOutRightBig
-                                                ),
-                                                HTML("<b><h5>Assets in Portfolio</h5></b>"),
-                                                verbatimTextOutput("verb"),
-                                                actionBttn(
-                                                  inputId = "add",
-                                                  label = "add",
-                                                  style = "pill", 
-                                                  color = "success",
-                                                  size ="sm"
                                                 ))
+
                                 ),
                                 column(11,
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Step 1: Asset Performance Investigation"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
+
                                        box(
-                                         title = h4("User Guide"),
+                                         title = h4("คำแนะนำต้นฉบับ (อังกฤษ)"),
                                          "This phase is optional for users who wish to investigate performance of assets and add them to portfolio. 
                           The portfolio will be shown in STEP 2. If you already have list of potential assets, please go to STEP 2.",
                                          tags$br(""),
@@ -2254,7 +2056,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                        h6(textOutput('comp_sec')),
                                        h6(textOutput('comp_sum')),
                                        hr(),
-                                       h5("Sustainability Score"),
+                                       h5("คะแนนความยั่งยืน"),
                                        hr())),
                               
                               fixedRow(  
@@ -2272,7 +2074,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          column(1),
                                          column(11,
                                                 hr(),
-                                                h5("Historical Data"),
+                                                h5("ข้อมูลย้อนหลัง"),
                                                 hr(),
                                                 plotlyOutput("candel")
                                          ))),
@@ -2289,12 +2091,26 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                 #div(dataTableOutput("perf_table"), style = "font-size:80%")
                                                 dataTableOutput("perf_table")
                                          )))
-                              )),
+                              ))),
                      
-                     tabPanel(title = "Step 2",
+                     tabPanel(title = "2 จัดกลุ่ม",
+                      portfolio_step(2, "เลือกหุ้นที่จะถือและหุ้นที่จะลด",
+                        actionButton("oilGroup","จัดกลุ่มตัวอย่าง · ลดเฉพาะน้ำมัน"),
+                        div(class="portfolio-groups",
+                        div(orderInput('inter', 'หุ้นรอเลือก', items = NULL, item_class = 'info',placeholder = 'เพิ่มหุ้นจากขั้น 1', connect = c('source','divt'), width = "100%")),
+                        
+                        div(orderInput('source', 'หุ้นที่จะถือไว้', items = NULL, item_class = 'info',placeholder = 'ลากหุ้นมาวางที่นี่', connect = c('divt','inter'), width = "100%")),
+                        
+                        div(orderInput('divt', 'หุ้นที่จะลด', items = NULL, item_class = 'danger',placeholder = 'ลากหุ้นมาวางที่นี่', connect = c('source','inter'), width = "100%")),
+                        ),
+                        checkboxInput("localAssets","ใช้ข้อมูลหมวดธุรกิจในเครื่องสำหรับชุดตัวอย่าง แทนการดึง ESG ออนไลน์",TRUE),
+                        actionButton("subesg", "สรุปการจัดกลุ่ม", class="run-step"),
+                        div(class="step-result", h4("ตารางคุณลักษณะหุ้น"), DT::dataTableOutput("ui_esg_table", width="100%"))
+                      ),
+                      tags$details(class="portfolio-more", tags$summary("อัปโหลด F0 / F1 · เลือกหุ้นจากดัชนี · ตั้งเกณฑ์เพิ่มเติม"),
                               fixedRow(
                                 column(1,
-                                       dropdown(fileInput("fileticker", "F0: CSV File of Ticker", 
+                                       dropdown(fileInput("fileticker", "F0 · ชื่อย่อหุ้น (CSV)", 
                                                           accept = c(".csv")),
                                                 style = "unite", icon = icon("gear"),
                                                 status = "primary", width = "300px",
@@ -2302,7 +2118,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                   enter = animations$fading_entrances$fadeInLeftBig,
                                                   exit = animations$fading_exits$fadeOutRightBig
                                                 )),
-                                       dropdown(fileInput("file1", "F1: CSV File of Investment Status", 
+                                       dropdown(fileInput("file1", "F1 · สถานะการลงทุน (CSV)", 
                                                           accept = c(".csv")),
                                                 style = "unite", icon = icon("check"),
                                                 status = "primary", width = "300px",
@@ -2311,11 +2127,9 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                   exit = animations$fading_exits$fadeOutRightBig
                                                 ))),
                                 column(11,
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Step 2: Selecting Divestable and Investable Assets"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
+
                                        box(
-                                         title = h4("User Guide"),
+                                         title = h4("คำแนะนำต้นฉบับ (อังกฤษ)"),
                                          "This STEP is to determine which assets should be divested or invested. 
                            Users can also download the ESG data of assets in portfolio.",
                                          tags$br(""),
@@ -2323,11 +2137,11 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          tags$br(""),
                                          HTML("<b> 1. Already have data in CSV format </b>"),
                                          tags$li(HTML("Click <b>Gear icon</b> <i class='fa-solid fa-gear' style = 'color:#0072B2;'></i>, and upload <b>CSV File of Ticker</b> with one column of the name 'Ticker', containing company's tickers. Another column of the name 'Status' with either 'Invest' or 'Divest' is an optional. This option helps users not to add one by one ticker in STEP 1. If you have <b>CSV File of Investment Status</b>, you do not need to upload this file.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file0.png?raw=true'),
+                                         img(src = 'Materials/file0.png'),
                                          tags$li(HTML("Click <b>Check icon</b> <i class='fa-solid fa-check' style = 'color:#0072B2;'></i>, upload <b>CSV File of Investment Status</b> with <br> i) a column of the name 'Ticker', containing company's tickers, and
                                         <br> ii) a column of the name 'Status', containing statuses; 'Divest' or 'Invest', and <br>
                                         iii) at least one numeric columns of any name <br>")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file1.png?raw=true'),
+                                         img(src = 'Materials/file1.png'),
                                          
                                          tags$br(""),
                                          HTML("<b>or 2. Download ESG data from a network </b>"),
@@ -2356,7 +2170,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          width = 13
                                        ),
                                        box(
-                                         title = h4("Selecting Assets from World Major Indices"),
+                                         title = h4("เลือกหุ้นจากดัชนีทั่วโลก"),
                                          #                        HTML('<!-- TradingView Widget BEGIN -->
                                          # <div class="tradingview-widget-container">
                                          #   <div class="tradingview-widget-container__widget"></div>
@@ -2395,13 +2209,13 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          # <!-- TradingView Widget END -->'),
                                          pickerInput(
                                            inputId = "selindex",
-                                           label = "Select Index", 
+                                           label = "เลือกดัชนี", 
                                            choices = index_choice
                                          ),
                                          plotOutput("map"),
                                          actionBttn(
                                            inputId = "subindex",
-                                           label = "submit index",
+                                           label = "โหลดรายชื่อหุ้น",
                                            style = "pill", 
                                            color = "success",
                                            size = "xs"
@@ -2413,22 +2227,10 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          width = 13
                                        ),
                                        
-                                       orderInput('inter', 'Potential Assets', items = NULL, item_class = 'info',placeholder = 'Add Ticker from Assets Section Panel', connect = c('source','divt'), width = "1000px"),
-                                       hr(),
-                                       orderInput('source', 'Investable Assets', items = NULL, item_class = 'info',placeholder = 'Drag Ticker here', connect = c('divt','inter'), width = "1000px"),
-                                       hr(),
-                                       orderInput('divt', 'Divestable Assets', items = NULL, item_class = 'danger',placeholder = 'Drag Ticker here', connect = c('source','inter'), width = "1000px"),
-                                       hr(),
-                                       actionBttn(
-                                         inputId = "subesg",
-                                         label = "summary",
-                                         style = "pill", 
-                                         color = "success",
-                                         size = "xs"
-                                       ),
+
                                        actionBttn(
                                          inputId = "subup",
-                                         label = "update summary",
+                                         label = "อัปเดตสรุป",
                                          style = "pill", 
                                          color = "success",
                                          size = "xs"
@@ -2436,7 +2238,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                        hr(),
                                        awesomeCheckbox(
                                          inputId = "autosel",
-                                         label = "Manage Divestment", 
+                                         label = "กำหนดเกณฑ์ลดหุ้น", 
                                          value = FALSE,
                                          status = "info"
                                        ),
@@ -2444,62 +2246,58 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                         column(4,
                                                                pickerInput(
                                                                  inputId = "selq",
-                                                                 label = "Select Investment Criteria", 
+                                                                 label = "เลือกเกณฑ์ลงทุน", 
                                                                  choices = NULL
                                                                )),
                                                         column(4,
-                                                               textInput("perc", "Percentile (0 - 1)", 0.5)),
+                                                               textInput("perc", "เปอร์เซ็นไทล์ (0 ถึง 1)", 0.5)),
                                                         column(4,
                                                                pickerInput(
                                                                  inputId = "seldec",
-                                                                 label = "Top or Bottum", 
+                                                                 label = "สูงหรือต่ำกว่าเกณฑ์", 
                                                                  choices = list('More than' = 1, 'Less than' = 0)
                                                                )),
                                                         actionBttn(
                                                           inputId = "subman",
-                                                          label = "update summary by quantile",
+                                                          label = "สรุปตามเกณฑ์",
                                                           style = "pill", 
                                                           color = "success",
                                                           size = "xs"
                                                         )
                                        ),
-                                       h4("Table of Attributes"),
-                                       h6("*Please remove assets with NA before operating STEP 4, otherwise some functions may not work properly"),
+
+
                                        actionBttn(
                                          inputId = "subremove",
-                                         label = "remove NA rows",
+                                         label = "ลบแถวที่ข้อมูลไม่ครบ",
                                          style = "pill", 
                                          color = "success",
                                          size = "xs"
                                        ),
                                        hr(),
-                                       withLoader(DT::dataTableOutput("ui_esg_table", width = "auto", height = "auto")),
-                                       h4("Comparison of Attributes Before-After Divestment in Percentage"),
+
+                                       h4("เปรียบเทียบคุณลักษณะก่อนและหลังลดหุ้น (%)"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("ui_esg_table_com", width = "auto", height = "auto"))
                                 ))
                               
-                     ),
+                     )),
                      
-                     tabPanel(title = "Step 3",
+                     tabPanel(title = "3 ข้อมูล",
+                      portfolio_step(3, "เลือกช่วงผลตอบแทนย้อนหลัง",
+                        div(class="step-fields",
+                         selectInput("oilYear","เลือกช่วงเวลา",choices=c("ทั้งช่วง"="all",setNames(oil_years,oil_years),"กำหนดเอง"="custom"),selectize=FALSE),
+                         dateInput("stdate","ตั้งแต่วันที่",value=as.Date(oil_prices$Date[2]),format="yyyy-mm-dd"),
+                         dateInput("enddate","ถึงวันที่",value=as.Date(tail(oil_prices$Date,1)),format="yyyy-mm-dd")
+                        ),
+                        actionButton("subtime", "ดึงผลตอบแทนย้อนหลัง", class="run-step"),
+                        div(class="step-result", h4("ผลตอบแทนรายวัน · 0.01 หมายถึง 1%"), DT::dataTableOutput("tab_return", width="100%"))
+                      ),
+                      tags$details(class="portfolio-more", tags$summary("อัปโหลด F2 · ผลรายตัวและการจัดการข้อมูลที่ขาด"),
                               fixedRow(
                                 column(1,
-                                       dropdown(dateInput("stdate", "From:", value = ymd(as.Date(Sys.time())) %m-% years(1)),
-                                                dateInput("enddate", "To:", value = as.Date(Sys.time())),
-                                                style = "unite", icon = icon("calendar"),
-                                                status = "primary", width = "300px",
-                                                animate = animateOptions(
-                                                  enter = animations$fading_entrances$fadeInLeftBig,
-                                                  exit = animations$fading_exits$fadeOutRightBig
-                                                ),
-                                                actionBttn(
-                                                  inputId = "subtime",
-                                                  label = "get historical data",
-                                                  style = "pill", 
-                                                  color = "success",
-                                                  size ="sm"
-                                                )),
-                                       dropdown(fileInput("file2", "F2: CSV File of Historical Data", 
+
+                                       dropdown(fileInput("file2", "F2 · ผลตอบแทนย้อนหลัง (CSV)", 
                                                           accept = c(".csv")),
                                                 style = "unite", icon = icon("check"),
                                                 status = "primary", width = "300px",
@@ -2508,19 +2306,17 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                   exit = animations$fading_exits$fadeOutRightBig
                                                 ))),
                                 column(11,
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Step 3: Batching Historical Data"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
+
                                        
                                        box(
-                                         title = h4("User Guide"),
+                                         title = h4("คำแนะนำต้นฉบับ (อังกฤษ)"),
                                          "This STEP is to download the return of assets in a portfolio. Note that the process in STEP 2 needs to be completed before running this STEP.",
                                          tags$br(""),
                                          "How to use this page?",
                                          tags$br(""),
                                          HTML("<b> 1. Already have data in CSV format </b>"),
                                          tags$li(HTML("Click <b>Check icon</b> <i class='fa-solid fa-check' style = 'color:#0072B2;'></i>, and upload <b>CSV File of Historical</b> Data with one column of the name 'Date', containing date in form of 'year-month-day'. Other columns are named by the tickers and the values in cells are the asset returns.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file2.png?raw=true'),
+                                         img(src = 'Materials/file2.png'),
                                          tags$br(""),
                                          HTML("<b>or 2. Download return data from a network </b>"),
                                          tags$li(HTML("Click <b>Calendar icon</b> <i class='fa-solid fa-calendar-days' style = 'color:#0072B2;'></i>, set time period to obtain the returns, and click <b>get historical data</b> button.")),
@@ -2542,82 +2338,71 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          width = 13
                                        ),
                                        
-                                       h4("Table of Historical Relative Return"),
-                                       hr(),
-                                       withLoader(DT::dataTableOutput("tab_return", width = "auto", height = "auto")),
-                                       h4("Table of Assets Performance"),
+
+                                       h4("ผลการดำเนินงานรายตัว"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("reportreturn", width = "auto", height = "auto")),
-                                       h4("Missing Data Handling"),
+                                       h4("จัดการข้อมูลที่ขาด"),
                                        hr(),
                                        h6("NA element is represented by 0 and Non-NA element is represented by 1"),
                                        h6("Please process to eliminate missing data before go to next step"),
                                        pickerInput(
                                          inputId = "selmethod",
-                                         label = "Select NA handling method", 
+                                         label = "เลือกวิธีจัดการข้อมูลที่ขาด", 
                                          choices = list('Delete NA rows' = 0, 'Replace NA by 0' = 1, 'Linear Interpolation' = 2)
                                        ),
                                        actionBttn(
                                          inputId = "subnahandle",
-                                         label = "NA clean",
+                                         label = "จัดการค่าว่าง",
                                          style = "pill", 
                                          color = "success",
                                          size = "xs"
                                        ),
                                        withLoader(plotlyOutput("naheatmap", width = "auto", height = "auto")),
-                                       h4("Distribution of Asset Returns"),
+                                       h4("การกระจายผลตอบแทน"),
                                        hr(),
                                        pickerInput(
                                          inputId = "rankby",
-                                         label = "Arranging Plot by", 
+                                         label = "เรียงกราฟตาม", 
                                          choices = NULL
                                        ),
                                        withLoader(plotlyOutput("boxasset"))
                                 )
                               )
-                     ),
-                     tabPanel(title = "Step 4",
+                     )),
+                     tabPanel(title = "4 จัดพอร์ต",
+                      portfolio_step(4, "กำหนดน้ำหนักลงทุน",
+                        div(class="step-fields",
+                        pickerInput(
+                        inputId = "type",
+                        label = "เลือกวิธีจัดพอร์ต",
+                        choices = list("แบ่งเท่ากัน" = "0", "ถ่วงตามผลตอบแทนเฉลี่ย" = "1",
+                        "ความแปรปรวนต่ำสุด" = "2", "อัตราส่วนชาร์ปสูงสุด" = "3",
+                        "พอร์ตองค์ประกอบหลัก" = "4")),
+                         textInput("reb","ระยะห่างของรอบคำนวณ (วัน)",20)
+                        ),
+                        conditionalPanel("input.type != '0'",
+                         textInput("tau","จำนวนวันย้อนหลังที่ใช้คำนวณ",20),
+                         tags$b("จำกัดการขายชอร์ต"), switchInput(inputId="limselect"),
+                         conditionalPanel("input.limselect == 1",textInput("shortlim","เพดานการขายชอร์ต",0.3))
+                        ),
+                        actionButton("subweight", "คำนวณน้ำหนักพอร์ต", class="run-step"),
+                        progressBar(
+                        id = "pb",
+                        value = 0,
+                        total = 100,
+                        title = "ยังไม่ได้เริ่มคำนวณ",
+                        display_pct = TRUE,
+                        status = "custom"
+                        ),
+                        tags$style(".progress-bar-custom {background-color: #25c484;}"),
+                        div(class="step-result", h4("น้ำหนักพอร์ตเดิมในแต่ละรอบ"), DT::dataTableOutput("weight", width="100%"))
+                      ),
+                      tags$details(class="portfolio-more", tags$summary("อัปโหลด F3 · กราฟน้ำหนักและความเสี่ยง"),
                               fixedRow(
                                 column(1,
-                                       dropdown(pickerInput(
-                                         inputId = "type",
-                                         label = "Select Portfolio Type", 
-                                         choices = list("Passive Equal Weight" = "0", "Active Equal Weight" = "1",
-                                                        "Global Minimum Variance" = "2", "Maximum Sharpe Ration" = "3",
-                                                        "Principal Portfolio" = "4")),
-                                         HTML('<h5><b>Limit Short-Selling Weight</b></h5>'),                            
-                                         switchInput(
-                                           inputId = "limselect"
-                                         ),
-                                         conditionalPanel(
-                                           condition = "(input.limselect == 1)&(input.type == 2||input.type == 3||input.type == 4)",
-                                           textInput("shortlim", "Short-Selling Limit", 0.3)
-                                         ),
-                                         textInput("reb",  tags$span("Rebalancing Frequency [in day]", bsButton("iter", label = "", icon = icon("info"), style = "info", size = "extra-small")), 20),
-                                         br(),
-                                         textOutput(outputId = "textnum"),
-                                         bsPopover(
-                                           id = "iter",
-                                           title = "Suggestion",
-                                           content = "Number of rebalancing iterations = (Number of Days in Selected Period)/(Rebalancing Frequency). More number of iterations cost more computation time, espacially for a large portfolio. We suggest trying small number as no more than 10 iterations before running more number of iterations."
-                                         ),
-                                         br(),
-                                         textInput("tau", "Number of Days for Calculating Weights", 20),
-                                         actionBttn(
-                                           inputId = "subweight",
-                                           label = "submit",
-                                           style = "pill", 
-                                           color = "success",
-                                           size = "sm"
-                                         ),
-                                         
-                                         style = "unite", icon = icon("chart-bar"),
-                                         status = "primary", width = "300px",
-                                         animate = animateOptions(
-                                           enter = animations$fading_entrances$fadeInLeftBig,
-                                           exit = animations$fading_exits$fadeOutRightBig
-                                         )),
-                                       dropdown(fileInput("file3", "F3: CSV File of Portfolio's Weight", 
+
+                                       dropdown(fileInput("file3", "F3 · น้ำหนักพอร์ต (CSV)", 
                                                           accept = c(".csv")),
                                                 style = "unite", icon = icon("check"),
                                                 status = "primary", width = "300px",
@@ -2627,19 +2412,17 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                 ))
                                 ),
                                 column(11,
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Step 4: Constructing Investment Portfolio"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
+
                                        
                                        box(
-                                         title = h4("User Guide"),
+                                         title = h4("คำแนะนำต้นฉบับ (อังกฤษ)"),
                                          "This STEP is to construct an investment portfolio from the selected assets. The analysis of the performances of the portfolio will be given in the STEP. Note that the process in STEP 2 and STEP 3 need to be completed before running this STEP.",
                                          tags$br(""),
                                          "How to use this page?",
                                          tags$br(""),
                                          HTML("<b> 1. Already have data in CSV format </b>"),
                                          tags$li(HTML("Click <b>Check icon</b> <i class='fa-solid fa-check' style = 'color:#0072B2;'></i>, and upload <b>CSV File of Portfolio's Weight</b> with one column of the name 'Date', containing rebalancing dates in form of 'year-month-day'. Other columns are named by the tickers and the values in cells are the asset weights which sum to one over row.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file3.png?raw=true'),
+                                         img(src = 'Materials/file3.png'),
                                          tags$br(""),
                                          HTML("<b>or 2. Calculate portfolio weight using the tool</b>"),
                                          tags$li(HTML("Click <b>Chart icon</b> <i class='fa-solid fa-chart-bar' style = 'color:#0072B2;'></i>, select type of portfolio in <b>Select Portfolio Type</b>. There are five options for users; <br> 
@@ -2675,81 +2458,70 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          closable = TRUE,
                                          width = 13
                                        ),
-                                       progressBar(
-                                         id = "pb",
-                                         value = 0,
-                                         total = 100,
-                                         title = "Process does not start yet",
-                                         display_pct = TRUE,
-                                         status = "custom"
-                                       ),
-                                       tags$style(".progress-bar-custom {background-color: #25c484;}"),
-                                       h4("Table of Rebalancing Portfolio Weight"),
-                                       hr(),
-                                       withLoader(DT::dataTableOutput("weight", width = "auto", height = "auto")),
+
                                        fixedRow(
                                          column(6,
-                                                h4("Time Series of Asset Weight"),
+                                                h4("น้ำหนักหุ้นตามเวลา"),
                                                 hr(),
                                                 pickerInput(
                                                   inputId = "selcom",
-                                                  label = "Select Company", 
+                                                  label = "เลือกบริษัท", 
                                                   choices = colnames(file3_Weight)[-1]
                                                 ),
                                                 withLoader(plotlyOutput("plotw3", width = "auto", height = "auto"))),
                                          column(6,
-                                                h4("Assets Allocation"),
+                                                h4("สัดส่วนสินทรัพย์"),
                                                 hr(),
                                                 fixedRow(
                                                   column(6,
                                                          pickerInput(
                                                            inputId = "selcat",
-                                                           label = "Select Factor", 
+                                                           label = "เลือกปัจจัย", 
                                                            choices = colnames(file1_Status)
                                                          )),
                                                   column(6,
                                                          pickerInput(
                                                            inputId = "seldate",
-                                                           label = "Select Date", 
+                                                           label = "เลือกวันที่", 
                                                            choices = unlist(file3_Weight$Date, use.names = F)
                                                          ))),
                                                 withLoader(plotlyOutput("plotw3port", width = "auto", height = "auto"))
                                          )),
-                                       h4("Allocation of Attributes in Portfolio"),
+                                       h4("สัดส่วนคุณลักษณะในพอร์ต"),
                                        withLoader(plotlyOutput("plotw3F", width = "auto", height = "auto")),
                                        fixedRow(
                                          column(6,
-                                                h4("Distribution of Attributes for Long Position"),
+                                                h4("คุณลักษณะของหุ้นที่ซื้อถือ"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotw3Flong"))
                                          ),
                                          column(6,
-                                                h4("Distribution of Attributes for Short Position"),
+                                                h4("คุณลักษณะของหุ้นที่ขายชอร์ต"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotw3Fshort")))
                                        ),
-                                       h4("Table of Time Sereis of Attributes"),
+                                       h4("คุณลักษณะตามเวลา"),
                                        hr(),
                                        withLoader(DTOutput("plotw3Ftab", width = "auto", height = "auto")),
                                        fixedRow(
                                          column(6,
-                                                h4("Distribution of Portfolio Risk Profiles"),
+                                                h4("การกระจายความเสี่ยงพอร์ต"),
                                                 hr(),
                                                 withLoader(plotlyOutput("radar"))
                                          ),
                                          column(6,
-                                                h4("Efficiency Frontier"),
+                                                h4("เส้นขอบพอร์ตที่มีประสิทธิภาพ"),
                                                 hr(),
                                                 actionBttn(
                                                   inputId = "subeff",
-                                                  label = "submit",
+                                                  label = "คำนวณ",
                                                   style = "pill", 
                                                   color = "success",
                                                   size = "xs"
                                                 ),
                                                 pickerInput(
                                                   inputId = "seldateeff",
-                                                  label = "Select Dates", 
+                                                  label = "เลือกวันที่", 
                                                   choices = file3_Weight[,1],
                                                   multiple = TRUE,
                                                   options = list(
@@ -2757,64 +2529,47 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                 ),
                                                 withLoader(plotlyOutput("eff", width = "auto", height = "auto")))
                                        ),
-                                       h4("Table of Risk Profiles"),
+                                       h4("ตารางความเสี่ยง"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("plotw3risk", width = "auto", height = "auto")),
-                                       h4("Time Series of Risk Profiles"),
+                                       h4("ความเสี่ยงตามเวลา"),
                                        hr(),
                                        withLoader(plotlyOutput("plotw3riskplot", width = "auto", height = "auto"))
                                 )
-                              )),
+                              ))),
                      
-                     tabPanel(title = "Step 5",
+                     tabPanel(title = "5 ลดหุ้น",
+                      portfolio_step(5, "ทดลองลดการถือหุ้น",
+                        selectInput("rate", "เลือกรูปแบบการลดหุ้น",
+                          choices=setNames(names(oil_methods),oil_methods),selectize=FALSE),
+                        conditionalPanel("input.rate == '0'",
+                          p("ลดน้ำหนักหุ้นที่เลือกให้เหลือศูนย์ตั้งแต่รอบแรก แล้วกระจายเงินไปยังหุ้นที่ถือไว้")),
+                        conditionalPanel("input.rate != '0'",
+                          selectInput("lastdate","เลือกวันสิ้นสุดการลดหุ้น",choices=NULL,selectize=FALSE),
+                          p("โปรแกรมลดน้ำหนักเมื่อเกินเพดานของรอบนั้น และกำหนดให้เหลือศูนย์ในวันสิ้นสุดที่เลือก")),
+                        conditionalPanel("input.rate == '1'",
+                          textInput("m", "ความชันของเพดานต่อรอบ (m)", "-0.1"),
+                          p("เช่น −0.1 หมายถึงเพดานลดลงรอบละ 10 จุดเปอร์เซ็นต์ ช่วงแรกน้ำหนักอาจยังเท่าเดิมถ้าไม่เกินเพดาน")),
+                        conditionalPanel("input.rate == '2'",
+                          textInput("a", "เลขชี้กำลัง (a)", "0.5"),
+                          p("ใช้ค่ามากกว่า 0 ยิ่งค่าสูง เพดานยิ่งลดเร็ว ลองเริ่มที่ 0.5 แล้วดูว่าน้ำหนักเริ่มเปลี่ยนรอบไหน")),
+                        conditionalPanel("input.rate != '0'", actionButton("subdivpreview","ดูตัวอย่าง"),plotlyOutput("plot4divpreview")),
+                        actionButton("subdiv", "คำนวณน้ำหนักหลังลดหุ้น", class="run-step"),
+                        div(class="step-result",progressBar(
+                        id = "pb2",
+                        value = 0,
+                        total = 100,
+                        title = "ยังไม่ได้เริ่มคำนวณ",
+                        display_pct = TRUE,
+                        status = "custom"
+                        )),
+                        div(class="step-result", h4("น้ำหนักหลังลดหุ้น"), DT::dataTableOutput("plot4divtabsum", width="100%"))
+                      ),
+                      tags$details(class="portfolio-more", tags$summary("อัปโหลด F4 · ตารางเพดานและการวิเคราะห์หลังลดหุ้น"),
                               fixedRow(
                                 column(1,
-                                       dropdown(
-                                         pickerInput(
-                                           inputId = "rate",
-                                           label = "Select Rate of Divestment", 
-                                           choices = list("Instant" = 0, "Linear" = 1,
-                                                          "Hyperbolic" = 2)),
-                                         conditionalPanel(
-                                           condition = "(input.rate == 1)||(input.rate == 2)",
-                                           pickerInput(
-                                             inputId = "lastdate",
-                                             label = "Select End Date of Divestment", 
-                                             choices = NULL)
-                                         ),
-                                         
-                                         conditionalPanel(
-                                           condition = "input.rate == 1",
-                                           withMathJax("$$D(t) = m\\times (t - t_{end})$$"),
-                                           textInput("m", "Slope (m)", -0.1)
-                                         ),
-                                         conditionalPanel(
-                                           condition = "input.rate == 2",
-                                           withMathJax("$$D(t) = 1/t^a$$"),
-                                           textInput("a", "Exponent (a)", 0.5)
-                                         ),
-                                         actionBttn(
-                                           inputId = "subdivpreview",
-                                           label = "preview",
-                                           style = "pill", 
-                                           color = "success",
-                                           size ="sm"
-                                         ),
-                                         actionBttn(
-                                           inputId = "subdiv",
-                                           label = "submit",
-                                           style = "pill", 
-                                           color = "success",
-                                           size ="sm"
-                                         ),
-                                         withLoader(plotlyOutput("plot4divpreview", width = "auto", height = "auto")),
-                                         style = "unite", icon = icon("minus"),
-                                         status = "primary", width = "300px",
-                                         animate = animateOptions(
-                                           enter = animations$fading_entrances$fadeInLeftBig,
-                                           exit = animations$fading_exits$fadeOutRightBig)
-                                       ),
-                                       dropdown(fileInput("file4", "F4: CSV File of Divestment Schedule", 
+
+                                       dropdown(fileInput("file4", "F4 · แผนลดหุ้น (CSV)", 
                                                           accept = c(".csv")),
                                                 style = "unite", icon = icon("check"),
                                                 status = "primary", width = "300px",
@@ -2824,19 +2579,17 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                                 ))
                                 ),
                                 column(11,
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Step 5: Divestment"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
+
                                        
                                        box(
-                                         title = h4("User Guide"),
+                                         title = h4("คำแนะนำต้นฉบับ (อังกฤษ)"),
                                          HTML("This STEP is to divest the assets in divesting list from the portfolio according to the divestment schedule - limit of the investment weights for divestable assets at a given time. The comparison of performances to the non-divest portfolio will be given in the STEP The divestment strategy is to allocate capital from the divestable assets to the investable assets proportionally to their original weights. The full details of the divestment strategy can be found in the paper, <b>Mechanisms to Incentivise Fossil Fuel Divestment and Implications on Portfolio Risk and Returns</b> available on SSRN. Note that the process in STEP 2, STEP 3, and STEP 4 need to be completed before running this STEP."),
                                          tags$br(""),
                                          "How to use this page?",
                                          tags$br(""),
                                          HTML("<b> 1. Already have data in CSV format </b>"),
                                          tags$li(HTML("Click <b>Check icon</b> <i class='fa-solid fa-check' style = 'color:#0072B2;'></i>, and upload <b> CSV File of Divestment Schedule</b> with two columns; the first column named 'Date', containing rebalancing dates in the form of 'year-month-day'. Another column of the name 'Bound', is a limit on the total investment weight of the divestable assets")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file4.png?raw=true'),
+                                         img(src = 'Materials/file4.png'),
                                          tags$br(""),
                                          HTML("<b>or 2. Calculate the divestment schedule using the tool</b>"),
                                          tags$li(HTML("Click <b>Minus icon</b> <i class='fa-solid fa-minus' style = 'color:#0072B2;'></i>, select type of portfolio in <b>Select Portfolio Type</b>. There are three options in <b>Select Rate of Divestment</b> for users; <br> 
@@ -2876,97 +2629,85 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          width = 13
                                        ),
                                        
-                                       h4("Table of Divestment Schedule"),
-                                       hr(),
-                                       progressBar(
-                                         id = "pb2",
-                                         value = 0,
-                                         total = 100,
-                                         title = "Process does not start yet",
-                                         display_pct = TRUE,
-                                         status = "custom"
-                                       ),
-                                       withLoader(DT::dataTableOutput("plot4divtab", width = "auto", height = "auto")),
-                                       h4("Portfolio Weight After Divestment"),
-                                       hr(),
-                                       withLoader(DT::dataTableOutput("plot4divtabsum", width = "auto", height = "auto")),
+                                 h4("ตารางแผนลดหุ้น"),
+
                                        fixedRow(
                                          column(6,
-                                                h4("Sum of Weights of Divestable Assets"),
+                                                h4("น้ำหนักรวมของหุ้นที่จะลด"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotw3InDiv1", width = "auto", height = "auto")
                                                 )),
                                          column(6,
-                                                h4("Sum of Allocated Weights and Investable Assets Weights"),
+                                                h4("น้ำหนักรวมหลังจัดสรรใหม่"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotw3InDiv2", width = "auto", height = "auto"))
                                          )),
                                        fixedRow(
                                          column(6,
-                                                h4("Time Series of Asset Weight"),
+                                                h4("น้ำหนักหุ้นตามเวลา"),
                                                 hr(),
                                                 pickerInput(
                                                   inputId = "selcomdiv",
-                                                  label = "Select Company", 
+                                                  label = "เลือกบริษัท", 
                                                   choices = colnames(file5_Weight_Div)[-1]
                                                 ),
                                                 withLoader(plotlyOutput("plotw3div", width = "auto", height = "auto"))),
                                          column(6,
-                                                h4("Assets Allocation"),
+                                                h4("สัดส่วนสินทรัพย์"),
                                                 hr(),
                                                 fixedRow(
                                                   column(6,
                                                          pickerInput(
                                                            inputId = "selcatdiv",
-                                                           label = "Select Factor", 
+                                                           label = "เลือกปัจจัย", 
                                                            choices = colnames(file1_Status)
                                                          )),
                                                   column(6,
                                                          pickerInput(
                                                            inputId = "seldatediv",
-                                                           label = "Select Date", 
+                                                           label = "เลือกวันที่", 
                                                            choices = unlist(file5_Weight_Div$Date, use.names = F)
                                                          ))),
                                                 withLoader(plotlyOutput("plotw3portdiv", width = "auto", height = "auto"))),
-                                         h4("Attribute Allocation in Portfolio"),
+                                         h4("สัดส่วนคุณลักษณะพอร์ต"),
                                          hr(),
                                          withLoader(plotlyOutput("plotw3Fdiv", width = "auto", height = "auto"))
                                        ),
                                        fixedRow(
                                          column(6,
-                                                h4("Distribution of Attributes for Long Position"),
+                                                h4("คุณลักษณะของหุ้นที่ซื้อถือ"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotw3Flongdiv"))
                                          ),
                                          column(6,
-                                                h4("Distribution of Attributes for Short Position"),
+                                                h4("คุณลักษณะของหุ้นที่ขายชอร์ต"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotw3Fshortdiv")))
                                        ),
                                        withLoader(DTOutput("plotw3Ftabdiv", width = "auto", height = "auto")),
                                        fixedRow(
                                          column(6,
-                                                h4("Distribution of Portfolio Risk Profiles"),
+                                                h4("การกระจายความเสี่ยงพอร์ต"),
                                                 hr(),
                                                 withLoader(plotlyOutput("radardiv"))
                                          ),
                                          column(6)
                                        ),
-                                       h4("Table of Risk Profiles"),
+                                       h4("ตารางความเสี่ยง"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("plotw3riskdiv", width = "auto", height = "auto")),
-                                       h4("Time Series of Risk Profiles"),
+                                       h4("ความเสี่ยงตามเวลา"),
                                        hr(),
                                        withLoader(plotlyOutput("plotw3riskplotdiv", width = "auto", height = "auto")),
-                                       h4("Table of Time Series of Risk Profiles"),
+                                       h4("ตารางความเสี่ยงตามเวลา"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("plotdiftable", width = "auto", height = "auto")),
                                        h4("Distribution of Percentage of Relative Change between Non-divested and Divested Portfolios"),
                                        hr(),
-                                       textInput('ly.st5','Set Limit of y-axis',NA),
+                                       textInput('ly.st5','ขอบเขตแกนตั้ง',NA),
                                        actionBttn(
                                          inputId = "sub.ly.st5",
-                                         label = "submit",
+                                         label = "คำนวณ",
                                          style = "pill", 
                                          color = "success",
                                          size = "xs"
@@ -2974,38 +2715,44 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                        withLoader(plotlyOutput("plotdifboxplot", width = "auto", height = "auto"))
                                        
                                 ))
-                     ),
+                     )),
                      
-                     tabPanel(title  = "Option I",
+                     tabPanel(title  = "เทียบพอร์ต",
+                      portfolio_step(6, "เปรียบเทียบพอร์ต",
+                        selectInput("compareSource","แหล่งข้อมูล", choices=c("ใช้ผลจากขั้น 1–5"="current","ใช้ไฟล์ CSV ในส่วนเพิ่มเติม"="files"),selectize=FALSE,width="100%"),
+                        conditionalPanel("input.compareSource == 'current'",
+                         div(class="step-fields",
+                           selectInput("oilBroker","ดูกราฟและผลสุทธิของ",choices=c("Dime!"="dime","Webull Thailand"="webull","ไม่หักค่าธรรมเนียม"="none"),selectize=FALSE),
+                           numericInput("oilFee","ค่าเงินคงที่ (บาท/USD)",35,min=1,max=100,step=0.01)
+                         ),
+                         checkboxInput("oilFree","Dime! ใช้สิทธิ์ฟรีค่าคอมรายการแรกของเดือน",TRUE),
+                         includeHTML("guide/fees.html")
+                        ),
+                        actionButton("subcomp","คำนวณทั้งสองพอร์ต",class="run-step"),
+                        div(id="oilOutput",class="step-result",role="status")
+                      ),
+                      tags$details(class="portfolio-more", tags$summary("ตารางต้นทาง · อัปโหลด F5 / F1 / F2 และกราฟขั้นสูง"),
                               fixedRow(
                                 column(1, 
-                                       dropdown(fileInput("file6", "F5: CSV File of Weights Dynamic", 
+                                       dropdown(fileInput("file6", "F5 · น้ำหนักหลายพอร์ต (CSV)", 
                                                           accept = c(".csv")),
-                                                fileInput("file7", "F1: CSV File of Attributes", 
+                                                fileInput("file7", "F1 · คุณลักษณะหุ้น (CSV)", 
                                                           accept = c(".csv")),
-                                                fileInput("file8", "F2: CSV File of Returns", 
+                                                fileInput("file8", "F2 · ผลตอบแทนย้อนหลัง (CSV)", 
                                                           accept = c(".csv")),
                                                 style = "unite", icon = icon("check"),
                                                 status = "primary", width = "300px",
                                                 animate = animateOptions(
                                                   enter = animations$fading_entrances$fadeInLeftBig,
                                                   exit = animations$fading_exits$fadeOutRightBig
-                                                ),
-                                                actionBttn(
-                                                  inputId = "subcomp",
-                                                  label = "submit",
-                                                  style = "pill", 
-                                                  color = "success",
-                                                  size ="sm"
                                                 )
+
                                        )),
                                 column(11,
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Option I: Multiple Portfolios Comparison"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
+
                                        
                                        box(
-                                         title = h4("User Guide"),
+                                         title = h4("คำแนะนำต้นฉบับ (อังกฤษ)"),
                                          "This optional STEP is used for analysis and comparing the performance of many portfolios. It works independently of other STEP can run the process without processing STEP 1 to STEP 5. This STEP accepts only CSV files, so users need to prepare the files before processing the optional STEP.",
                                          tags$br(""),
                                          "How to use this page?",
@@ -3014,18 +2761,18 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                     i) one column of the name 'Date'containing date in form of 'year-month-day', and <br>
                                     ii) other columns are named by the tickers and the values in cells are the asset weights at given time, and <br>
                                     iii) one column of the name 'PORTNAME', containing the name or the label of each portfolio.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file5.png?raw=true'),
+                                         img(src = 'Materials/file5.png'),
                                          tags$br(""),
                                          tags$li(HTML("Upload <b>CSV File of Attributes</b> that consists of; <br>
                                     i) one column of the name 'Ticker', containing the ticker of assets, and <br>
                                     ii) one column of the name 'Status', containing the status of the asset either 'Invest' or 'Divest', and <br>
                                     iii) at least one numeric column of any name.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file1.png?raw=true'),
+                                         img(src = 'Materials/file1.png'),
                                          tags$br(""),
                                          tags$li(HTML("Upload <b>CSV File of Returns</b> that consists of; <br>
                                     i) one column of the name 'Date'containing date in form of 'year-month-day', and <br>
                                     ii) other columns are named by the tickers and the values in cells are the asset returns at given time.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file2.png?raw=true'),
+                                         img(src = 'Materials/file2.png'),
                                          tags$br(""),
                                          hr(),
                                          "The remarks for this STEP is listed below",
@@ -3056,66 +2803,66 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                          width = 13
                                        ),
                                        
-                                       h4("Table of Investment Weights"),
+                                       h4("ตารางน้ำหนักลงทุน"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("div_dynamic", width = "auto", height = "auto")),
-                                       h4("Table of Attributes"),
+                                       h4("ตารางคุณลักษณะหุ้น"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("found", width = "auto", height = "auto")),
-                                       h4("Table of Returns"),
+                                       h4("ตารางผลตอบแทน"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("hist_return", width = "auto", height = "auto")),
                                        
-                                       h4("Time Series of Assets Weight"),
+                                       h4("น้ำหนักสินทรัพย์ตามเวลา"),
                                        hr(),
                                        pickerInput(
                                          inputId = "selcomcom",
-                                         label = "Select Company", 
+                                         label = "เลือกบริษัท", 
                                          choices = NULL
                                        ),
                                        withLoader(plotlyOutput("plotcom1", width = "auto", height = "auto")),
                                        fixedRow(
                                          column(6,
-                                                h4("Sum of Weights of Divestable Assets"),
+                                                h4("น้ำหนักรวมของหุ้นที่จะลด"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotcom2", width = "auto", height = "auto")
                                                 )),
                                          column(6,
-                                                h4("Sum of Weights Allocated to Investable Assets"),
+                                                h4("น้ำหนักรวมของหุ้นที่ถือไว้"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotcom3", width = "auto", height = "auto"))
                                          )),
-                                       h4("Table of Time Sereis of Attributes"),
+                                       h4("คุณลักษณะตามเวลา"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("tab2", width = "auto", height = "auto")),
-                                       h4("Attribute Allocation in Portfolio"),
+                                       h4("สัดส่วนคุณลักษณะพอร์ต"),
                                        hr(),
                                        withLoader(plotlyOutput("plotcom6", width = "auto", height = "auto")),
                                        fixedRow(
                                          column(6,
-                                                h4("Distribution of Attributes for Long Position"),
+                                                h4("คุณลักษณะของหุ้นที่ซื้อถือ"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotcom7", width = "auto", height = "auto")
                                                 )),
                                          column(6,
-                                                h4("Distribution of Attributes for Short Position"),
+                                                h4("คุณลักษณะของหุ้นที่ขายชอร์ต"),
                                                 hr(),
                                                 withLoader(plotlyOutput("plotcom8", width = "auto", height = "auto"))
                                          )),
-                                       h4("Table of Time Series of Risk Profiles"),
+                                       h4("ตารางความเสี่ยงตามเวลา"),
                                        hr(),
                                        withLoader(DT::dataTableOutput("tab1", width = "auto", height = "auto")),
-                                       h4("Distribution of Risk Profiles"),
+                                       h4("การกระจายความเสี่ยง"),
                                        hr(),
                                        withLoader(plotlyOutput("plotcom4", width = "auto", height = "auto")),
-                                       h4("Time Series of Risk Profiles"),
+                                       h4("ความเสี่ยงตามเวลา"),
                                        hr(),
                                        withLoader(plotlyOutput("plotcom5", width = "auto", height = "auto")),
-                                       h4("Percentage of Relative Change compared to Benchmarks"),
+                                       h4("การเปลี่ยนแปลงเทียบพอร์ตอ้างอิง (%)"),
                                        hr(),       
                                        pickerInput(
                                          inputId = "selben.op1",
-                                         label = tags$span("Select Benchmarks", bsButton("bent", label = "", icon = icon("info"), style = "info", size = "extra-small")), 
+                                         label = tags$span("เลือกพอร์ตอ้างอิง", bsButton("bent", label = "", icon = icon("info"), style = "info", size = "extra-small")), 
                                          choices = NULL,
                                          multiple = TRUE,
                                          options = list(
@@ -3123,7 +2870,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                        ),
                                        bsPopover(
                                          id = "bent",
-                                         title = "More information",
+                                         title = "รายละเอียดเพิ่มเติม",
                                          content = "Users can select more than one benchmark. The non-benchmark portfolios will be compared to the nearest benchmark before them. The names of portfolios will be arranged according to the input CSV file.",
                                          placement = "right",
                                          trigger = "focus",
@@ -3131,7 +2878,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                        
                                        actionBttn(
                                          inputId = "submul",
-                                         label = "submit",
+                                         label = "คำนวณ",
                                          style = "pill", 
                                          color = "success",
                                          size = "xs"
@@ -3142,243 +2889,16 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                        DT::dataTableOutput("tabben.op1", width = "auto", height = "auto"),
                                        h4("Distribution of Percentage of Relative Change compared to Benchmarks"),
                                        hr(),
-                                       textInput("ly.opt1", "Set Limit of y-asix", NA),
+                                       textInput("ly.opt1", "ขอบเขตแกนตั้ง", NA),
                                        plotlyOutput("plotben.op1", width = "auto", height = "auto")
                                 )
                                 
                               )
-                     ),
-                     tabPanel(title  = "Option II",
-                              fixedRow(
-                                column(1,
-                                       dropdown(fileInput("file6.op2", "F5: CSV File of Weights Dynamic", 
-                                                          accept = c(".csv")),
-                                                fileInput("file8.op2", "F2: CSV File of Returns", 
-                                                          accept = c(".csv")),
-                                                style = "unite", icon = icon("check"),
-                                                status = "primary", width = "300px",
-                                                animate = animateOptions(
-                                                  enter = animations$fading_entrances$fadeInLeftBig,
-                                                  exit = animations$fading_exits$fadeOutRightBig
-                                                ),
-                                                textInput("tau.op2", "Number of Days in Time Window $\\tau$", 20),
-                                                textInput("sept.op2", "Number of Days in Cluster Analysis, $t$", 20),
-                                                actionBttn(
-                                                  inputId = "subclust",
-                                                  label = "submit",
-                                                  style = "pill", 
-                                                  color = "success",
-                                                  size ="sm"
-                                                )
-                                       )
-                                ),
-                                column(11, 
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Option II: Stability Analysis via Clustering"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       
-                                       box(
-                                         title = h4("User Guide"),
-                                         HTML("This optional STEP is used for investigating the stability of portfolio performance.  We employ the clustering algorithm, namely Clustering Large Applications or CLARA, an approximate extension of k-medoids methods to achieve stability investigation. The CLARA is applied to cluster the aggregation time series of risk profiles with a time window of $\\tau$ days. The clustering algorithm is applied every $t$ day. Those parameters can be set in the tool. The optimal number of clusters will be determined by the clustering silhouette. Portfolios that have similar relative behavior will belong to the same cluster over time. It works independently of other STEP. They can run the process without processing STEP 1 to STEP 5. This STEP accepts only CSV files, so users need to prepare the files before processing the optional STEP."),
-                                         tags$br(""),
-                                         "How to use this page?",
-                                         tags$br(""),
-                                         tags$li(HTML("Click <b>Check icon</b> <i class='fa-solid fa-check' style = 'color:#0072B2;'></i>, and upload <b>CSV File of Weights Dynamic</b>. The file must consist of; <br>
-                                    i) one column of the name 'Date'containing date in form of 'year-month-day', and <br>
-                                    ii) other columns are named by the tickers and the values in cells are the asset weights at given time, and <br>
-                                    iii) one column of the name 'PORTNAME', containing the name or the label of each portfolio.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file5.png?raw=true'),
-                                         tags$br(""),
-                                         tags$li(HTML("Upload <b>CSV File of Returns</b> that consists of; <br>
-                                    i) one column of the name 'Date'containing date in form of 'year-month-day', and <br>
-                                    ii) other columns are named by the tickers and the values in cells are the asset returns at given time.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file2.png?raw=true'),
-                                         tags$br(""),
-                                         tags$li(HTML("<b>Number of Days in Time Window, $\\tau$ </b> is the number of days in the time window for calculating the aggregate time series of risk profiles.")),
-                                         tags$li(HTML("<b>Number of Days in Cluster Analysis, $t$ </b> is the number of days for applying a clustering method. The algorithm is applied $\\lceil \\frac{\\text{number of days whole period}}{\\text{number of days in cluster analysis}}\\rceil$ times.")),
-                                         hr(),
-                                         "The remarks for this STEP is listed below",
-                                         tags$br(""),
-                                         tags$li(HTML("<b>Table of Investment Weights</b> shows the portfolio weights uploaded from <b>CSV File of Weights Dynamic</b>.")),
-                                         tags$li(HTML("<b>Table of Returns</b> shows the returns of asset uploaded from <b>CSV File of Returns</b>.")),
-                                         tags$li(HTML("<b>Table of Aggregate Time Series of Risk Profiles</b> displays the aggregate time series of risk profiles of portfolios versus time.")),
-                                         tags$li(HTML("<b>Aggregate Time Series of Risk Profiles</b> displays the plots of the aggregate time series of risk profiles of portfolios versus time.")),
-                                         tags$li(HTML("<b>Table of Clustering Silhouette</b> gives the silhouette information of clustering. The column name is the number of clusters.")),
-                                         tags$li(HTML("<b>Clustering Results</b> displays the heatmaps of the clustering of all portfolios over time. The number inside the cells and color represents the label of the cluster.")),
-                                         
-                                         tags$br(""),
-                                         "* User Guide box is collapsible",
-                                         id = "mybox",
-                                         collapsible = TRUE,
-                                         collapsed = TRUE,
-                                         closable = TRUE,
-                                         width = 13
-                                       ),
-                                       
-                                       h4("Table of Investment Weights"),
-                                       hr(),
-                                       DT::dataTableOutput("tab.op2", width = "auto", height = "auto"),
-                                       h4("Table of Returns"),
-                                       hr(),
-                                       DT::dataTableOutput("tab.op2.2", width = "auto", height = "auto"),
-                                       h4("Table of Aggregate Time Series of Risk Profiles"),
-                                       hr(),
-                                       DT::dataTableOutput("op2tab1", width = "auto", height = "auto"),
-                                       h4("Time Series of Risk Profiles"),
-                                       hr(),
-                                       withLoader(plotlyOutput("op2graph", width = "auto", height = "auto")),
-                                       h4("Table of Clustering Silhouette"),
-                                       hr(),
-                                       DT::dataTableOutput("op2tab2", width = "auto", height = "auto"),
-                                       h4("Clustering Results"),
-                                       hr(),
-                                       withLoader(plotlyOutput("op2hm", width = "auto", height = "auto"))
-                                ))),
-                     
-                     tabPanel(title  = "Option III",         
-                              fixedRow(
-                                column(1,
-                                       dropdown(fileInput("file6.op3", "F5: CSV File of Weights Dynamic", 
-                                                          accept = c(".csv")),
-                                                fileInput("file7.op3", "F6: CSV File of Status Divestment, optional", 
-                                                          accept = c(".csv")),
-                                                fileInput("file8.op3", "F2: CSV File of Returns", 
-                                                          accept = c(".csv")),
-                                                style = "unite", icon = icon("check"),
-                                                status = "primary", width = "300px",
-                                                animate = animateOptions(
-                                                  enter = animations$fading_entrances$fadeInLeftBig,
-                                                  exit = animations$fading_exits$fadeOutRightBig
-                                                ))),
-                                column(11, 
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       h3("Option III: Graph Structure Correlation Analysis"),
-                                       hr(style = "border-top: 6px solid #0784BF;"),
-                                       
-                                       box(
-                                         title = h4("User Guide"),
-                                         HTML("This optional STEP is used for investigating the correlation structure of the assets in portfolios using graph LASSO. This function is suitable for studying the dynamic correlation structure of portfolios and comparison of their diversification as portfolio dynamically evolves, for instance as divestment is progressively performed on different sets of assets.
-                          It works independently of other STEP users. They can run the process without processing STEP 1 to STEP 5. This STEP accepts only CSV files, so users need to prepare the files before processing the optional STEP."),
-                                         tags$br(""),
-                                         "How to use this page?",
-                                         tags$br(""),
-                                         tags$li(HTML("Click <b>Check icon</b> <i class='fa-solid fa-check' style = 'color:#0072B2;'></i>, and upload <b>CSV File of Weights Dynamic</b>. The file must consist of; <br>
-                                    i) one column of the name 'Date'containing date in form of 'year-month-day', and <br>
-                                    ii) other columns are named by the tickers and the values in cells are the asset weights at given time, and <br>
-                                    iii) one column of the name 'PORTNAME', containing the name or the label of each portfolio.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file5.png?raw=true'),
-                                         tags$br(""),
-                                         tags$li(HTML("Upload <b>CSV File of Status Divestment</b> is optional that consists of; <br>
-                                    i) one column of the name 'Ticker', containing the ticker of assets, and <br>
-                                    ii) one column of the name 'Status', containing the status of the asset either 'Invest' or 'Divest'.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file1.png?raw=true'),
-                                         tags$br(""),
-                                         tags$li(HTML("Upload <b>CSV File of Returns</b> that consists of; <br>
-                                    i) one column of the name 'Date'containing date in form of 'year-month-day', and <br>
-                                    ii) other columns are named by the tickers and the values in cells are the asset returns at given time.")),
-                                         img(src = 'https://github.com/QuantFILab/Divfolio/blob/main/Materials/file2.png?raw=true'),
-                                         tags$br(""),
-                                         hr(),
-                                         "The remarks for this STEP is listed below",
-                                         tags$br(""),
-                                         tags$li(HTML("<b>Table of Investment Weights</b> shows the portfolio weights uploaded from <b>CSV File of Weights Dynamic</b>.")),
-                                         tags$li(HTML("<b>Table of Divestment Status</b> shows the tickers and their investment status uploaded from <b>CSV File of Status Divestment</b>.")),
-                                         tags$li(HTML("<b>Table of Returns</b> shows the returns of asset uploaded from <b>CSV File of Returns</b>.")),
-                                         tags$li(HTML("<b>Covariance Portfolio Network Structure</b> displays the network obtained by the graph LASSO algorithm. The tool displays three timesteps for comparing structures. To process the algorithm, select a time in <b> Select Date</b> 
-                                       and click the <b> submit</b> button. The correlation of the asset is represented by the link, and its strength is indicated by the thickness. The negative and positive correlations are colored in red and green, respectively. Nodes of the network represent the assets, 
-                                       and their colors indicate investment status if a <b>CSV File of Status Divestment</b> was uploaded. The investable assets are colored blue and the divestable assets are colored yellow. The label of nodes are ordered clockwise and alphabetically order with the first node at the top-center position.
-                                       It should be noted that even in a small portfolio, the process can be computationally expensive. The computation time varies by the number of assets and the number of portfolios.")),
-                                         
-                                         tags$br(""),
-                                         "* User Guide box is collapsible",
-                                         id = "mybox",
-                                         collapsible = TRUE,
-                                         collapsed = TRUE,
-                                         closable = TRUE,
-                                         width = 13
-                                       ),
-                                       h4("Table of Investment Weights"),
-                                       hr(),
-                                       DT::dataTableOutput("tab.op3", width = "auto", height = "auto"),
-                                       h4("Table of Divestment Status"),
-                                       hr(),
-                                       DT::dataTableOutput("tab.op3.1", width = "auto", height = "auto"),
-                                       h4("Table of Returns"),
-                                       hr(),
-                                       DT::dataTableOutput("tab.op3.2", width = "auto", height = "auto"),
-                                       h4("Portfolio Network Structure of Covariance"),
-                                       hr(),
-                                       
-                                       fixedRow(
-                                         column(4,
-                                                progressBar(
-                                                  id = "pbg1",
-                                                  value = 0,
-                                                  total = 100,
-                                                  title = "Process does not start yet",
-                                                  display_pct = TRUE,
-                                                  status = "custom"), 
-                                                pickerInput(
-                                                  inputId = "gdate1",
-                                                  label = "Select Date", 
-                                                  choices = NULL),
-                                                actionBttn(
-                                                  inputId = "subgdate1",
-                                                  label = "submit",
-                                                  style = "pill", 
-                                                  color = "success",
-                                                  size = 'xs'
-                                                ),
-                                                plotOutput('op3.1', height = "1000px")
-                                         ),
-                                         column(4,
-                                                progressBar(
-                                                  id = "pbg2",
-                                                  value = 0,
-                                                  total = 100,
-                                                  title = "Process does not start yet",
-                                                  display_pct = TRUE,
-                                                  status = "custom"
-                                                ),
-                                                pickerInput(
-                                                  inputId = "gdate2",
-                                                  label = "Select Date", 
-                                                  choices = NULL),
-                                                actionBttn(
-                                                  inputId = "subgdate2",
-                                                  label = "submit",
-                                                  style = "pill", 
-                                                  color = "success",
-                                                  size = 'xs'
-                                                ),
-                                                plotOutput('op3.2', height = "1000px")
-                                         ),
-                                         column(4,
-                                                progressBar(
-                                                  id = "pbg3",
-                                                  value = 0,
-                                                  total = 100,
-                                                  title = "Process does not start yet",
-                                                  display_pct = TRUE,
-                                                  status = "custom"
-                                                ),
-                                                pickerInput(
-                                                  inputId = "gdate3",
-                                                  label = "Select Date", 
-                                                  choices = NULL),
-                                                actionBttn(
-                                                  inputId = "subgdate3",
-                                                  label = "submit",
-                                                  style = "pill", 
-                                                  color = "success",
-                                                  size = 'xs'
-                                                ),
-                                                plotOutput('op3.3', height = "1000px")
-                                         ))))),
-                     
+                     )),
+                     tabPanel(title  = "เสถียรภาพ", stability_ui()),
+                     tabPanel(title  = "เครือข่าย", network_ui())
               )),
-      
-      
+
       tabItem(tabName = "about_us",
               fixedRow(
                 userBox(
@@ -3387,7 +2907,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                     title = HTML("<p style='color:white'>Christina Nikitopoulos Sklibosios</p>"),
                     subtitle = HTML("<p style='color:white'>Associate Professor Finance Discipline Group, <br> University of Technology Sydney </p>"),
                     backgroundImage = "https://cdn.statically.io/img/wallpaperaccess.com/full/1119564.jpg",
-                    image = "https://github.com/QuantFILab/Divfolio/blob/main/Materials/cns.jpg?raw=true",
+                    image = "Materials/cns.jpg",
                     type = 2
                   ),
                   status = "teal",
@@ -3407,7 +2927,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                     title = HTML("<p style='color:white'>Eric Ofusu Hene</p>"),
                     subtitle = HTML("<p style='color:white'>Senior Lecturer in Accounting and Finance, <br> De Montfort University</p>"),
                     backgroundImage = "https://cdn.statically.io/img/wallpaperaccess.com/full/1119564.jpg",
-                    image = "https://github.com/QuantFILab/Divfolio/blob/main/Materials/eoh.jpg?raw=true",
+                    image = "Materials/eoh.jpg",
                     type = 2
                   ),
                   status = "teal",
@@ -3430,7 +2950,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                                   Chair Professor of Statistics for Risk and Insurance, <br>
                                   University of California, Santa Barbara</p>"),
                     backgroundImage = "https://cdn.statically.io/img/wallpaperaccess.com/full/1119564.jpg",
-                    image = "https://github.com/QuantFILab/Divfolio/blob/main/Materials/gwp.png?raw=true",
+                    image = "Materials/gwp.png",
                     type = 2
                   ),
                   status = "teal",
@@ -3450,7 +2970,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                     subtitle = HTML("<p style='color:white'>Investment Practices, Fortlake <br>
                                                   Lecturer Finance Discipline Group, <br> University of Technology Sydney</p>"),
                     backgroundImage = "https://cdn.statically.io/img/wallpaperaccess.com/full/1119564.jpg",
-                    image = "https://github.com/QuantFILab/Divfolio/blob/main/Materials/kar.png?raw=true",
+                    image = "Materials/kar.png",
                     type = 2
                   ),
                   status = "teal",
@@ -3468,7 +2988,7 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
                     title = HTML("<p style='color:white'>Pasin Marupanthorn</p>"),
                     subtitle = HTML("<p style='color:white'>Graduate Student in Actuarial Mathematics, <br> Heriot-Watt University and <br> The Maxwell Institute for Mathematical Sciences</p>"),
                     backgroundImage = "https://cdn.statically.io/img/wallpaperaccess.com/full/1119564.jpg",
-                    image = "https://github.com/QuantFILab/Divfolio/blob/main/Materials/pm.jpg?raw=true",
+                    image = "Materials/pm.jpg",
                     type = 2
                   ),
                   status = "teal",
@@ -3487,10 +3007,35 @@ Marupanthorn, Pasin and Sklibosios Nikitopoulos, Christina and Ofosu-Hene, Eric 
   )
 )
 
-
-
-
 server <- function(input, output, session) {
+  # Every tab uses the same portfolio for this browser session.
+  main_port <- inv_asset <- div_asset <- f1 <- NULL
+  file1_Status <- file2_Historical <- file3_Weight <- file4_Schedule <- NULL
+  file5_Weight_Div <- file6_Div_Dynamic <- file7_Attribute <- file8_Return <- NULL
+  local_status <- local_prices <- FALSE
+  comparison <- reactiveVal(NULL)
+  observeEvent(input$portfolioReset, comparison(NULL), priority=50)
+  step_done <- function(step, text, example=TRUE, result=NULL) {
+    session$sendCustomMessage("portfolioDone", list(step=step,text=text,example=example,result=result))
+  }
+  warn <- function(msg) {
+    session$sendCustomMessage("portfolioWarning",msg)
+    showNotification(msg,type="warning",duration=7)
+  }
+  observeEvent(input$oilYear, {
+    if(input$oilYear=="custom") return()
+    dates <- oil_returns(input$oilYear)$Date
+    updateDateInput(session,"stdate",value=dates[1])
+    updateDateInput(session,"enddate",value=tail(dates,1))
+  },ignoreInit=TRUE)
+  observeEvent(input$oilGroup, {
+    if(!all(oil_symbols %in% main_port)) return(warn("เพิ่มหุ้นตัวอย่างให้ครบ 12 ตัวในขั้น 1 ก่อน"))
+    updateOrderInput(session,"inter",items=setdiff(main_port,oil_symbols),item_class="info")
+    updateOrderInput(session,"source",items=oil_symbols[-(1:3)],item_class="info")
+    updateOrderInput(session,"divt",items=oil_symbols[1:3],item_class="danger")
+    updateCheckboxInput(session,"localAssets",value=TRUE)
+    session$sendCustomMessage("grouped",TRUE)
+  })
   
   ########Panel A###############
   data_yahoo  <- eventReactive(input$submit, {get_data(input$ticker)})
@@ -3498,13 +3043,16 @@ server <- function(input, output, session) {
   candel_stock <- eventReactive(input$submit, {candlestick_plot(data_yahoo(),input$ticker)})
   perf_stock <- eventReactive(input$submit, {performance_plot(data_yahoo(),input$ticker)})
   re_ticker <- eventReactive(input$add, {
-    main_port <<- unique(c(main_port,toupper(as.character(input$ticker_sel))))
-    main_port})
-  
-  
-  
-  #####Render
-  
+    ticks <- unique(strsplit(toupper(trimws(input$ticker_sel)), "[,;[:space:]]+")[[1]])
+    if(!length(ticks) || any(!grepl("^[A-Z0-9.^=-]+$",ticks))){
+      warn("กรอกชื่อย่อหุ้น เช่น XOM, CVX")
+      req(FALSE)
+    }
+    main_port <<- unique(c(main_port,ticks))
+    step_done(1,paste("เพิ่มแล้ว",length(main_port),"ตัว · ดูรายชื่อในหุ้นรอเลือกที่ขั้น 2"),all(oil_symbols %in% main_port))
+    main_port
+  })
+
   output$lev_esg <- renderValueBox({
     valueBox(
       value = tags$p(data_stock()[4], style = "font-size: 70%;"),
@@ -3545,6 +3093,15 @@ server <- function(input, output, session) {
   #######Panel B; File 1######### 
   table_esg <- eventReactive(input$subesg, {
     port <- unique(c(as.character(input$source),as.character(input$divt)));
+    if(!length(port)) {
+      warn("ลากหุ้นเข้ากลุ่มหรือใช้ปุ่มจัดกลุ่มตัวอย่างก่อน")
+      req(FALSE)
+    }
+    local_status <<- isTRUE(input$localAssets) && all(port %in% oil_symbols)
+    if(local_status) {
+      file1_Status <<- industry_status(as.character(input$source),as.character(input$divt))
+      return(file1_Status)
+    }
     tab_esg <- sapply(seq_along(port), function(i) unlist(get_esg_profile(port[i]))) %>% t() %>% data.frame();
     tab_esg$ESG <- as.numeric(tab_esg$ESG)
     tab_esg$Enironment <- as.numeric(tab_esg$Enironment)
@@ -3638,7 +3195,9 @@ server <- function(input, output, session) {
         inputId = "file1",
         text = "Missing Data Detected" )
     }else{
+      local_status <<- local_prices <<- FALSE
       file1_Status <<- read.csv(File$datapath, header = TRUE, check.names = FALSE)
+      step_done(2,"ใช้ตารางสถานะหุ้นจาก F1",FALSE)
       output$ui_esg_table <- DTtable(file1_Status)
       inv_asset <<- (file1_Status %>% dplyr::filter(Status == 'Invest'))$Ticker 
       div_asset <<- (file1_Status %>% dplyr::filter(Status == 'Divest'))$Ticker
@@ -3669,7 +3228,9 @@ server <- function(input, output, session) {
         inputId = "file2",
         text = "Missing Data Detected" )
     }else{
+      local_prices <<- FALSE
       file2_Historical <<- read.csv(File$datapath, header = TRUE, check.names = FALSE)
+      step_done(3,"ใช้ผลตอบแทนจาก F2",FALSE)
       plottab <- file2_Historical
       output$tab_return <- DTtable(round_tab(plottab))
       output$reportreturn <-  DTtable(return_summary_update(file2_Historical))
@@ -3680,7 +3241,8 @@ server <- function(input, output, session) {
   
   
   observeEvent(input$add, {
-    updateOrderInput(session,inputId = "inter", items =  re_ticker(), item_class = 'info')
+    remaining <- setdiff(re_ticker(),c(input$source,input$divt))
+    updateOrderInput(session,inputId = "inter",items=remaining,item_class='info')
   })  
   
   observeEvent(input$reasset, {
@@ -3689,6 +3251,16 @@ server <- function(input, output, session) {
   
   
   batch <- eventReactive(input$subtime, {
+    if(is.null(file1_Status)) { warn("กดสรุปการจัดกลุ่มในขั้น 2 ก่อน"); req(FALSE) }
+    if(!isTRUE(input$stdate<=input$enddate)) {warn("ตรวจสอบวันที่เริ่มต้นและวันที่สิ้นสุด");req(FALSE)}
+    local_prices <<- local_status
+    if(local_prices) {
+      daily <- oil_returns("all")
+      d <- daily[daily$Date>=input$stdate & daily$Date<=input$enddate,c("Date",file1_Status$Ticker),drop=FALSE]
+      if(nrow(d)<2) {warn("เลือกอย่างน้อย 2 วันซื้อขายในช่วงที่มีข้อมูล");req(FALSE)}
+      file2_Historical <<- d
+      return(d)
+    }
     if(is.null(file1_Status)){
       noty(text = "Require Uploading File in Step 2 before", type = "warning")
     }else{
@@ -3706,8 +3278,9 @@ server <- function(input, output, session) {
   output$tab_return <- DTtable(NULL);
   
   observeEvent(input$subtime,{
-    shiny::validate(need(!is.null(file1_Status)," "))
-    plottab <- batch();
+    plottab <- batch()
+    file3_Weight <<- file5_Weight_Div <<- NULL
+    step_done(3,paste(plottab$Date[1],"ถึง",tail(plottab$Date,1),"·",format(nrow(plottab),big.mark=","),"วันซื้อขาย"),local_prices)
     plottab[,2:ncol(plottab)] <- round(plottab[,2:ncol(plottab)],6);
     output$tab_return <- DTtable(plottab);
     output$reportreturn <-  DTtable(return_summary_update(batch()))
@@ -3722,11 +3295,20 @@ server <- function(input, output, session) {
   output$comp_sum <- renderText(paste0("Market Cap : ", data_stock()[11],", PE Ratio: ",data_stock()[12],", Forward Dividend & Yield: ",data_stock()[13]))
   output$perf_fig <- renderPlotly(perf_stock()[[2]])  
   output$perf_table <- DTtable(perf_stock()[[1]]) 
-  output$verb <- renderText({re_ticker()})
+  output$verb <- renderText(paste(re_ticker(),collapse="   ·   "))
   
-  output$ui_esg_table <-  DTtable(table_esg())
+  observeEvent(input$subesg, {
+    status <- table_esg()
+    file2_Historical <<- file3_Weight <<- file5_Weight_Div <<- NULL
+    local_prices <<- FALSE
+    output$ui_esg_table <- DTtable(status)
+    sold <- status$Ticker[status$Status=="Divest"]
+    step_done(2,paste("ถือไว้",nrow(status)-length(sold),"ตัว · ลด",length(sold),"ตัว",
+           if(local_status) "· ค่า 1 คืออยู่ในหมวดนั้น 0 คืออยู่นอกหมวด" else ""),
+           local_status && setequal(status$Ticker,oil_symbols) && setequal(sold,oil_symbols[1:3]))
+  },priority=20)
   
-  output$reportreturn <-  DTtable(return_summary(batch()[[2]]))
+  output$reportreturn <- DTtable(NULL)
   
   output$tab_return <- DTtable(NULL)
   
@@ -3837,10 +3419,11 @@ server <- function(input, output, session) {
   get_weight <- eventReactive(list(input$subweight,input$file3), {
     shiny::validate(need((input$subweight >= 1)||(!is.null(input$file3)), "Data is needed"))
     if(is.null(file1_Status)||is.null(file2_Historical)){
-      noty(text = "Require Uploading Files in Step 2 and 3 before", type = "warning")
+      warn("สรุปกลุ่มหุ้นในขั้น 2 และดึงข้อมูลในขั้น 3 ก่อน")
+      req(FALSE)
     }else{
       if(is.null(input$file3)){
-        updateProgressBar(id = 'pb', value = 0, total = 100, title = "Processing")
+        updateProgressBar(id = 'pb', value = 0, total = 100, title = "กำลังคำนวณน้ำหนัก")
         x <- file2_Historical
         type <- input$type
         tau <- as.integer(input$tau)
@@ -3849,9 +3432,20 @@ server <- function(input, output, session) {
         filew <- NULL
         
         one <- as.matrix(rep(1,ncol(x)-1))
-        first <- head(x[-(1:tau),],1)$Date
-        last <- tail(x[-(1:tau),],1)$Date
+
         
+        if(!is.finite(reb) || reb<1) {warn("ระยะห่างต้องเป็นจำนวนวันตั้งแต่ 1 ขึ้นไป");req(FALSE)}
+        if(type=="0") {
+          # Equal weights require no look-back. Keep full precision for broker fees.
+          dates <- x$Date[seq(1,nrow(x),reb)]
+          n <- ncol(x)-1L
+          file3_Weight <<- data.frame(Date=dates,matrix(1/n,length(dates),n,dimnames=list(NULL,names(x)[-1])),check.names=FALSE)
+          return(list(file3_Weight,NULL,NULL,dates))
+        }
+        if(!is.finite(tau)||tau<2||tau>reb||reb>nrow(x)){
+          warn("จำนวนวันย้อนหลังต้องไม่น้อยกว่า 2 และไม่เกินระยะห่างของรอบหรือช่วงข้อมูล")
+          req(FALSE)
+        }
         rebdate <- x[seq(reb,nrow(x),reb),]$Date
         
         returnmat <- lapply(seq_along(rebdate), function(i) {rowre <- which(x$Date == as.Date(rebdate[i])); x[(rowre-tau):(rowre-1),-1]}) %>%
@@ -3908,10 +3502,7 @@ server <- function(input, output, session) {
       file3_Weight[,2:ncol(file3_Weight)] <<- round(file3_Weight[,2:ncol(file3_Weight)],6);
       list(file3_Weight,Weightset[[2]],Weightset[[3]],Weightset[[4]])}})
   
-  observeEvent(input$reb, {
-    output$textnum <- renderText({ifelse(is.null(input$reb), "Select Rebalancing Frequency", paste0("Number of Rebalancing Iterations is now ", ceiling(nrow(file2_Historical)/as.integer(input$reb))))
-    })
-  })
+
   
   
   
@@ -3920,7 +3511,11 @@ server <- function(input, output, session) {
   
   observeEvent(list(input$subweight,input$file3), {
     shiny::validate(need((input$subweight >= 1)||(!is.null(input$file3)), "Data is needed"))
-    output$weight <- DTtable(get_weight()[[1]])
+    req(!is.null(get_weight()))
+    file5_Weight_Div <<- NULL
+    output$weight <- DTtable(round_tab(get_weight()[[1]]))
+    updateProgressBar(id="pb",value=100,total=100,title="คำนวณน้ำหนักแล้ว")
+    step_done(4,if(input$type=="0" && is.null(input$file3)) paste("แบ่งเท่ากัน · หุ้นละ",round(100/(ncol(file3_Weight)-1),2),"%") else "ได้ตารางน้ำหนักแล้ว",input$type=="0" && is.null(input$file3))
   }) #For update
   
   
@@ -4050,15 +3645,25 @@ server <- function(input, output, session) {
   
   observeEvent(input$subdiv, {
     if((is.null(file1_Status))||(is.null(file2_Historical))||(is.null(file3_Weight))){
-      noty(text ="Require Uploading Files in Step 2, 3 and 4 before", type = "warning")
+      warn("ทำขั้น 2 ถึง 4 ก่อนคำนวณแผนลดหุ้น")
+      req(FALSE)
     }else{
-      file4_Schedule <<- div_schedule(as.integer(input$rate), c(as.numeric(input$m),as.numeric(input$a)),file3_Weight,as.Date(input$lastdate))}})
+      if(!all(c("Divest","Invest") %in% file1_Status$Status)) {
+        file4_Schedule <<- NULL
+        return(warn("ต้องมีทั้งหุ้นที่จะถือและหุ้นที่จะลดในขั้น 2"))
+      }
+      file5_Weight_Div <<- NULL
+      file4_Schedule <<- tryCatch(oil_plan(input$rate,input$m,input$a,input$lastdate,file3_Weight),
+        error=function(e) { warn(conditionMessage(e)); NULL })
+    }
+  },priority=20)
   
   
   ###Update End Date Selection
   observeEvent(list(input$subweight,input$file3), {
     shiny::validate(need((input$subweight >= 1)||(!is.null(input$file3)), "Data is needed"))
-    updatePickerInput(session, "lastdate", choices = as.character(unlist(get_weight()[[1]]$Date)[-1], use.names = FALSE))}) #For update choice
+    dates <- as.character(get_weight()[[1]]$Date[-1])
+    updateSelectInput(session,"lastdate",choices=dates,selected=tail(dates,1))}) #For update choice
   
   ###Render Divestment Schedule (Dummy)
   output$plot4divtab <- DTtable(NULL)  #For render
@@ -4075,26 +3680,43 @@ server <- function(input, output, session) {
   
   
   ###Render Divestment Preview
-  output$plot4divpreview <- DTtable(NULL) 
+  output$plot4divpreview <- renderPlotly(NULL)
   observeEvent(input$subdivpreview,{ 
     shiny::validate(need((!is.null(file3_Weight)),""))
     shiny::validate(need((input$subdivpreview >= 1)||(!is.null(input$file4)),"data required to be uploaded"))
-    output$plot4divpreview <- renderPlotly(div_preview(as.integer(input$rate), c(as.numeric(input$m),as.numeric(input$a)),as.Date(input$lastdate),file3_Weight, file1_Status))
+    plan <- tryCatch(oil_plan(input$rate,input$m,input$a,input$lastdate,file3_Weight),
+                     error=function(e) { warn(conditionMessage(e)); NULL })
+    req(plan)
+    remaining <- rowSums(div_weight(file3_Weight,plan,file1_Status)[file1_Status$Ticker[file1_Status$Status=="Divest"]])
+    output$plot4divpreview <- renderPlotly({
+      fig <- plotly::plot_ly(x=plan$Date,y=remaining,type="scatter",mode="lines+markers",
+                            hovertemplate="%{x|%Y-%m-%d} · %{y:.2%}<extra></extra>")
+      plotly::layout(fig,xaxis=list(title="",nticks=4),yaxis=list(title="น้ำหนักหุ้นกลุ่มที่จะลด",tickformat=".1%",rangemode="tozero"))
+    })
   })
   
   ###Render Divestment Table
   shiny_div_weight <- eventReactive(list(input$subdiv,input$file4),{ 
     shiny::validate(need((!is.null(file3_Weight)),""))
     shiny::validate(need((input$subdiv >= 1)||(!is.null(input$file4)),"data required to be uploaded"))
-    updateProgressBar(id = 'pb2', value = 0, total = 100, title = "Processing")
+    req(file4_Schedule)
+    updateProgressBar(id = 'pb2', value = 0, total = 100, title = "กำลังคำนวณแผน")
     div_weight(w = file3_Weight,Schedule = file4_Schedule, found = file1_Status)
   })
   
   observeEvent(list(input$subdiv,input$file4),{
     shiny::validate(need((!is.null(file3_Weight)),""))
     shiny::validate(need((input$subdiv >= 1)||(!is.null(input$file4)),"data required to be uploaded"))
-    output$plot4divtabsum <- DTtable({tab <- shiny_div_weight(); file5_Weight_Div <<- tab;
-    tab[,2:ncol(tab)] <- round(tab[,2:ncol(tab)],6); tab})}) #For update plot
+    file5_Weight_Div <<- shiny_div_weight()
+    output$plot4divtabsum <- DTtable(round_tab(shiny_div_weight()))
+    updateProgressBar(id="pb2",value=100,total=100,title="คำนวณแผนแล้ว")
+    sold <- file1_Status$Ticker[file1_Status$Status=="Divest"]
+    method <- if (is.null(input$file4)) oil_methods[[input$rate]] else "แผนจาก F4"
+    summary <- oil_plan_text(method,file3_Weight,file5_Weight_Div,sold)
+    if (input$rate=="2" && is.null(input$file4) && all(file4_Schedule$Bound[file4_Schedule$Bound>0] >= max(rowSums(file3_Weight[sold]))))
+      summary <- paste(summary,"· ก่อนวันสิ้นสุด น้ำหนักยังไม่เกินเพดาน ถ้าอยากเห็นการทยอยลดเร็วขึ้น ลองเพิ่มค่า a หรือเลือกช่วงเวลาที่ยาวขึ้น")
+    step_done(5,summary,is.null(input$file4))
+  }) #For update plot
   
   
   
@@ -4333,11 +3955,51 @@ server <- function(input, output, session) {
   
   
   ###Render Different Table (Dummy)
+  observeEvent(input$subcomp, {
+    comparison(NULL)
+    if(input$compareSource=="files") {
+      if(is.null(input$file6)||is.null(input$file7)||is.null(input$file8))
+        return(warn("เลือกไฟล์ F5, F1 และ F2 ในส่วนเพิ่มเติมให้ครบ"))
+      file6_Div_Dynamic <<- read.csv(input$file6$datapath,check.names=FALSE)
+      file7_Attribute <<- read.csv(input$file7$datapath,check.names=FALSE)
+      file8_Return <<- read.csv(input$file8$datapath,check.names=FALSE)
+      step_done(6,"ดูตารางและกราฟจากไฟล์ในส่วนเพิ่มเติม",FALSE)
+      return()
+    }
+    if(is.null(file5_Weight_Div)||is.null(file3_Weight)||is.null(file2_Historical))
+      return(warn("คำนวณน้ำหนักในขั้น 4 และ 5 ก่อน"))
+    d <- file2_Historical
+    w <- file3_Weight
+    after <- file5_Weight_Div
+    file6_Div_Dynamic <<- rbind(transform(w,PORTNAME="Original"),transform(after,PORTNAME="After"))
+    file7_Attribute <<- file1_Status
+    file8_Return <<- d
+    output$found <- DTtable(file7_Attribute)
+    output$hist_return <- DTtable(round_tab(d))
+    output$div_dynamic <- DTtable(round_tab(file6_Div_Dynamic))
+    if(!local_prices || any(w[-1]<0) || any(after[-1]<0)){
+      step_done(6,"ดูกราฟก่อนหักค่าธรรมเนียมในส่วนเพิ่มเติม · การเทียบโบรกเกอร์ใช้กับข้อมูลในเครื่องและน้ำหนักที่ไม่ติดลบเท่านั้น",FALSE)
+      return()
+    }
+    if(!isTRUE(input$oilFee>=1 && input$oilFee<=100))return(warn("กรอกอัตราแลกเปลี่ยน 1–100 บาทต่อดอลลาร์"))
+    tryCatch({
+      result <- compare_current(d,w,after,input$oilBroker,input$oilFee,input$oilFree)
+      method <- if (is.null(input$file4)) oil_methods[[input$rate]] else "แผนจาก F4"
+      pair <- analysis_data(file6_Div_Dynamic,d)
+      pair$method <- method
+      comparison(pair)
+      for (id in c("op2Source","op3Source")) updateSelectInput(session,id,selected="current")
+      step_done(6,paste(method,"· พร้อมใช้ทั้งสองพอร์ตในขั้น 7 และ 8"),TRUE,result)
+    },error=function(e) {
+      message(conditionMessage(e))
+      warn("ตรวจสอบวันที่และน้ำหนักในขั้น 3–5 แล้วลองอีกครั้ง")
+    })
+  },priority=20)
   output$plotcom1 <- renderPlotly(NULL)  #For render
   
   
   ###Render Different Table 
-  observeEvent(input$subcomp, updatePickerInput(session, "selcomcom", choices = colnames(file6_Div_Dynamic)[-c(1,ncol(file6_Div_Dynamic))])) #For update choice
+  observeEvent(input$subcomp, {req(file6_Div_Dynamic);updatePickerInput(session, "selcomcom", choices = colnames(file6_Div_Dynamic)[-c(1,ncol(file6_Div_Dynamic))])}) #For update choice
   observeEvent(input$subcomp, output$plotcom1 <- renderPlotly(multicomp(file6_Div_Dynamic,as.character(input$selcomcom)))) #For update plot
   
   
@@ -4379,246 +4041,8 @@ server <- function(input, output, session) {
   observeEvent(input$submul, output$tabben.op1 <- DTtable(round_tab(shiny_diff_summary_mul()[[1]]))) #For update plot
   observeEvent(input$submul, output$plotben.op1 <- renderPlotly(shiny_diff_summary_mul()[[2]])) #For update plot
   
-  ##############################Option II#################################
-  
-  ####Input File
-  #output$tab.op3 <- DTtable(NULL)
-  
-  observeEvent(input$file6.op2, {
-    File <- input$file6.op2
-    shiny::validate(
-      need(File != "", "No data has been uploaded")
-    )
-    
-    
-    f6 <- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-    cons <- req.cons.file(f6,c("Date","PORTNAME"))
-    
-    if(cons[1]){
-      showFeedbackWarning(
-        inputId = "file6.op2",
-        text = "Require at least on column to be numeric")
-    }else if(cons[2]){
-      showFeedbackWarning(
-        inputId = "file6.op2",
-        text = "Missing the columns of the name 'Date' or 'PORTNAME'" )
-    }else if(cons[3]){
-      showFeedbackWarning(
-        inputId = "file6.op2",
-        text = "Missing Data Detected" )
-    }else{
-      file6_Div_Dynamic <<- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-      output$tab.op2 <- DTtable(round_tab(file6_Div_Dynamic))
-    }
-    
-  }, ignoreNULL = FALSE)
-  
-  
-  
-  observeEvent(input$file8.op2, {
-    File <- input$file8.op2
-    shiny::validate(
-      need(File != "", "No data has been uploaded")
-    )
-    #change name
-    f6 <- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-    cons <- req.cons.file(f6,c("Date"))
-    
-    if(cons[1]){
-      showFeedbackWarning(
-        inputId = "file8.op2",
-        text = "Require at least on column to be numeric")
-    }else if(cons[2]){
-      showFeedbackWarning(
-        inputId = "file8.op2",
-        text = "Missing the column of the name 'Date" )
-    }else if(cons[3]){
-      showFeedbackWarning(
-        inputId = "file8.op2",
-        text = "Missing Data Detected" )
-    }else{
-      file8_Return  <<- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-      output$tab.op2.2 <- DTtable(round_tab(file8_Return))
-    }
-    
-  }, ignoreNULL = FALSE)
-  
-  
-  ####
-  shiny_clust.option <-  eventReactive(input$subclust, clust.option(file6_Div_Dynamic, file8_Return, as.numeric(input$tau.op2), as.numeric(input$sept.op2)))
-  
-  output$op2graph <- renderPlotly(NULL)
-  output$op2hm <- renderPlotly(NULL)
-  observeEvent(input$subclust, {
-    output$op2graph <- renderPlotly(shiny_clust.option()[[3]])
-    output$op2hm <- renderPlotly(shiny_clust.option()[[4]])
-    output$op2tab1 <- renderDT(round_tab(shiny_clust.option()[[1]]))
-    output$op2tab2 <- renderDT(round_tab(shiny_clust.option()[[2]]))
-  }) #For update plot
-  
-  
-  
-  ##############################Option III#################################
-  
-  ####Input File
-  #output$tab.op3 <- DTtable(NULL)
-  
-  observeEvent(input$file6.op3, {
-    File <- input$file6.op3
-    shiny::validate(
-      need(File != "", "No data has been uploaded")
-    )
-    
-    f6 <- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-    cons <- req.cons.file(f6,c("Date","PORTNAME"))
-    
-    if(cons[1]){
-      showFeedbackWarning(
-        inputId = "file6.op3",
-        text = "Require at least on column to be numeric")
-    }else if(cons[2]){
-      showFeedbackWarning(
-        inputId = "file6.op3",
-        text = "Missing the columns of the name 'Date' or 'PORTNAME'" )
-    }else if(cons[3]){
-      showFeedbackWarning(
-        inputId = "file6.op3",
-        text = "Missing Data Detected" )
-    }else{
-      file6_Div_Dynamic <<- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-      output$tab.op3 <- DTtable(round_tab(file6_Div_Dynamic))
-    }
-    
-    
-    ####Update Picker
-    updatePickerInput(session,inputId = "gdate1", choices = as.list(1:length(unique(file6_Div_Dynamic$Date))) %>% `names<-`(unique(file6_Div_Dynamic$Date)))
-    updatePickerInput(session,inputId = "gdate2", choices = as.list(1:length(unique(file6_Div_Dynamic$Date))) %>% `names<-`(unique(file6_Div_Dynamic$Date)))
-    updatePickerInput(session,inputId = "gdate3", choices = as.list(1:length(unique(file6_Div_Dynamic$Date))) %>% `names<-`(unique(file6_Div_Dynamic$Date)))
-  }, ignoreNULL = FALSE)
-  
-  
-  observeEvent(input$file7.op3, {
-    File <- input$file7.op3
-    shiny::validate(
-      need(File != "", "No data has been uploaded")
-    )
-    
-    f7 <- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-    cons <- req.cons.file(f7,c("Ticker","Status"))
-    
-    if(cons[2]){
-      showFeedbackWarning(
-        inputId = "file7.op3",
-        text = "Missing the columns of the name 'Ticker' or 'Status'" )
-    }else if(cons[3]){
-      showFeedbackWarning(
-        inputId = "file7.op3",
-        text = "Missing Data Detected" )
-    }else{
-      file7_Attribute  <<- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-      output$tab.op3.1 <- DTtable(round_tab(file7_Attribute))
-    }
-    #change name
-    
-  }, ignoreNULL = FALSE)
-  
-  observeEvent(input$file8.op3, {
-    File <- input$file8.op3
-    shiny::validate(
-      need(File != "", "No data has been uploaded")
-    )
-    f8 <- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-    cons <- req.cons.file(f8,c("Date"))
-    
-    if(cons[1]){
-      showFeedbackWarning(
-        inputId = "file8.op3",
-        text = "Require at least on column to be numeric")
-    }else if(cons[2]){
-      showFeedbackWarning(
-        inputId = "file8.op3",
-        text = "Missing the columns of the name 'Date'" )
-    }else if(cons[3]){
-      showFeedbackWarning(
-        inputId = "file8.op3",
-        text = "Missing Data Detected" )
-    }else{
-      file8_Return  <<- read.csv(File$datapath, header = TRUE, check.names = FALSE)
-      output$tab.op3.2 <- DTtable(round_tab(file8_Return))
-    }
-  }, ignoreNULL = FALSE)
-  
-  ####Plot Network
-  #output$op3.1 <- renderPlot(NULL)
-  #output$op3.2 <- renderPlot(NULL)
-  #output$op3.3 <- renderPlot(NULL)
-  shiny_get.graph.1 <-  eventReactive(input$subgdate1, {
-    updateProgressBar(id = 'pbg1', value = 0, total = 100, title = "Processing")
-    div_dynamic <- file6_Div_Dynamic
-    return_mat <- file8_Return 
-    data.index <- as.integer(input$gdate1)
-    found <- file7_Attribute
-    nameport <- unique(div_dynamic$PORTNAME)
-    div_dynamic$PORTNAME <- factor(div_dynamic$PORTNAME,levels = unique(nameport))
-    w_list <- div_dynamic %>% group_split(PORTNAME) %>% lapply(function(x) {x %>% dplyr::select(-PORTNAME) %>% multipywtoreturn(return_mat)})
-    names(w_list) <- nameport
-    sel.port <- lapply(w_list, function(x) x[data.index]) %>% unlist(recursive=FALSE)
-    list.cov <- sel.port %>% lapply(sturcture.cov)
-    par(mfrow=c(length(nameport),1))
-    for(i in seq_along(list.cov)){
-      plot.qgraph(list.cov[[i]],names(sel.port)[i],found)
-      title <- ifelse(i == length(list.cov),"Done","Calculating, please wait")
-      updateProgressBar(id = 'pbg1', value = i, total = length(list.cov), title = title)
-    }
-  })
-  
-  shiny_get.graph.2 <-  eventReactive(input$subgdate2, {
-    updateProgressBar(id = 'pbg2', value = 0, total = 100, title = "Processing")
-    div_dynamic <- file6_Div_Dynamic
-    return_mat <- file8_Return 
-    data.index <- as.integer(input$gdate2)
-    found <- file7_Attribute
-    nameport <- unique(div_dynamic$PORTNAME)
-    div_dynamic$PORTNAME <- factor(div_dynamic$PORTNAME,levels = unique(nameport))
-    w_list <- div_dynamic %>% group_split(PORTNAME) %>% lapply(function(x) {x %>% dplyr::select(-PORTNAME) %>% multipywtoreturn(return_mat)})
-    names(w_list) <- nameport
-    sel.port <- lapply(w_list, function(x) x[data.index]) %>% unlist(recursive=FALSE)
-    list.cov <- sel.port %>% lapply(sturcture.cov)
-    par(mfrow=c(length(nameport),1))
-    for(i in seq_along(list.cov)){
-      plot.qgraph(list.cov[[i]],names(sel.port)[i],found)
-      title <- ifelse(i == length(list.cov),"Done","Calculating, please wait")
-      updateProgressBar(id = 'pbg2', value = i, total = length(list.cov), title = title)
-    }
-  })
-  
-  
-  shiny_get.graph.3 <-  eventReactive(input$subgdate3, {
-    updateProgressBar(id = 'pbg3', value = 0, total = 100, title = "Processing")
-    div_dynamic <- file6_Div_Dynamic
-    return_mat <- file8_Return 
-    data.index <- as.integer(input$gdate3)
-    found <- file7_Attribute
-    nameport <- unique(div_dynamic$PORTNAME)
-    div_dynamic$PORTNAME <- factor(div_dynamic$PORTNAME,levels = unique(nameport))
-    w_list <- div_dynamic %>% group_split(PORTNAME) %>% lapply(function(x) {x %>% dplyr::select(-PORTNAME) %>% multipywtoreturn(return_mat)})
-    names(w_list) <- nameport
-    sel.port <- lapply(w_list, function(x) x[data.index]) %>% unlist(recursive=FALSE)
-    list.cov <- sel.port %>% lapply(sturcture.cov)
-    par(mfrow=c(length(nameport),1))
-    for(i in seq_along(list.cov)){
-      plot.qgraph(list.cov[[i]],names(sel.port)[i],found)
-      title <- ifelse(i == length(list.cov),"Done","Calculating, please wait")
-      updateProgressBar(id = 'pbg3', value = i, total = length(list.cov), title = title)
-    }
-  })
-  
-  observeEvent(input$subgdate1, output$op3.1 <- renderPlot(shiny_get.graph.1())) #For update plot
-  observeEvent(input$subgdate2, output$op3.2 <- renderPlot(shiny_get.graph.2())) #For update plot
-  observeEvent(input$subgdate3, output$op3.3 <- renderPlot(shiny_get.graph.3())) #For update plot
-  
-  ######New
-  
+  analysis_server(input, output, session, comparison, step_done)
+
   shiny_index_map <- eventReactive(input$selindex, map_index(input$selindex))
   observeEvent(input$selindex, output$map <- renderPlot(shiny_index_map()[[1]]))
   

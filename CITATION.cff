@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "This is an unofficial Thai adaptation of QuantFILab/Divfolio. Please cite the original research article below and acknowledge the upstream software."
+title: "DivFolio (Thai educational adaptation of QuantFILab/Divfolio)"
+type: software
+authors:
+  - name: "Quantitative Finance and Insurance Laboratory"
+    website: "https://github.com/QuantFILab"
+repository-code: "https://github.com/Paopasatiht/divfolio-th"
+license: MIT
+preferred-citation:
+  type: article
+  title: "DivFolio: a Shiny application for portfolio divestment in green finance wealth management"
+  authors:
+    - given-names: Pasin
+      family-names: Marupanthorn
+    - given-names: Gareth W.
+      family-names: Peters
+    - given-names: Eric D.
+      family-names: Ofosu-Hene
+    - given-names: Christina S.
+      family-names: Nikitopoulos
+    - given-names: Kylie-Anne
+      family-names: Richards
+  journal: "Annals of Actuarial Science"
+  year: 2024
+  volume: 18
+  issue: 2
+  start: 379
+  end: 422
+  doi: "10.1017/S1748499524000046"
+references:
+  - type: software
+    title: "Divfolio"
+    authors:
+      - name: "Quantitative Finance and Insurance Laboratory"
+    repository-code: "https://github.com/QuantFILab/Divfolio"
+    commit: "41cc167240e58a4cefc13b2f222d8e9822772871"
+    license: MIT
